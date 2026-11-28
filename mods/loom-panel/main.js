@@ -8,13 +8,14 @@ import { findConfig, readSession, readCwd, nextRecord, lookForConfig } from "./a
 import { load, statusContext } from "./loom.js";
 import { fetchDiff, scrollStep, tabWidth, view } from "./diff.js";
 import { diffPane, DIFF_ROW } from "./diffpane.js";
-import { escapeStep, floatAction, messageParts, rowTitle, SPLIT_MIN, SPLIT_MAX } from "./rules.js";
+import { endPath, escapeStep, floatAction, messageParts, rowTitle, SPLIT_MIN, SPLIT_MAX } from "./rules.js";
 import { settings, saveSettings } from "./store.js";
 import { Watcher, TICK_MS, tickDue, seeWindow, loadSeen, changed, loadFailed } from "./watch.js";
 import { MOD, live, publish, openFloat, closeFloat, initFloat, closedFloat, floatView } from "./float.js";
 import { settingsView } from "./settings.js";
 import { openTui } from "./tui.js";
 import * as tree from "./tree.js";
+import { rails } from "./rail.js";
 
 // How often the focused Claude Code session's folder is read again.
 const AGENT_MS = 2000;
@@ -425,7 +426,7 @@ export default class LoomPanel extends View {
             .hover((s) => s.bg(t.hover).text_color(t.foreground)).tooltip("Settings").on_click(() => this.openSettings())
             .child(icon("settings", 14)))))
       .child(h_flex().px(16).pb(6).gap(8).flex_none().text_size(11.5).text_color(t.dim)
-        .child(div().min_w(0).truncate().child(remote ? "" : shortPath(shown)))
+        .child(div().min_w(0).truncate().when(!remote, (el) => el.tooltip(shortPath(shown))).child(remote ? "" : endPath(shortPath(shown))))
         .when(res?.kind === "tree" && res.graph.integration_branch, (el) => el.child(div().flex_none().child(res.graph.integration_branch))))
       .child(this.main(t, res, cx))
       .child(div().id("loom-notice").h(22).px(16).flex_none().flex().items_center().text_size(11.5).text_color(t.dim).truncate().child(this.notice));
@@ -499,8 +500,9 @@ export default class LoomPanel extends View {
     if (!res) return div().flex_1().px(16).text_size(12).text_color(t.dim).child(checking() ? "" : "Loading...");
     if (res.kind === "empty") return this.emptyState(t, res);
     const files = res.rows.filter((r) => r.type === "file").length;
+    const rail = rails(vis);
     return v_flex().id("tree").flex_1().min_h(0).overflow_y_scrollbar().track_scroll(this.scroll).pb(6)
-      .children(vis.map((r) => this.row(t, r, files)));
+      .children(vis.map((r, i) => this.row(t, r, files, rail[i])));
   }
 
   emptyState(t, res) {
@@ -521,7 +523,22 @@ export default class LoomPanel extends View {
         .hover((s) => s.bg(t.hover)).on_click(() => this.openTui()).child("Open git loom")));
   }
 
-  row(t, r, files) {
+  // The rail cell of a row: 1px lines and commit dots, drawn in the row and in the gap above it.
+  railCell(t, x, gap) {
+    const X = [5, 15], MID = 11, line = t.border, dot = t.muted;
+    const v = (lane, y, h) => div().absolute().left(X[lane]).top(y).w(1).h(h).bg(line);
+    const h = (x0, x1) => div().absolute().left(x0).top(MID).w(x1 - x0).h(1).bg(line);
+    return div().relative().w(24).h(22).flex_none()
+      .when(gap && x.up0, (el) => el.child(v(0, -8, 8))).when(gap && x.up1, (el) => el.child(v(1, -8, 8)))
+      .when(x.up0, (el) => el.child(v(0, 0, MID))).when(x.down0, (el) => el.child(v(0, MID, 22 - MID)))
+      .when(x.up1, (el) => el.child(v(1, 0, MID))).when(x.down1, (el) => el.child(v(1, MID, 22 - MID)))
+      .when(x.join, (el) => el.child(h(X[0], X[1] + 1)))
+      .when(x.out0, (el) => el.child(h(X[0], 24))).when(x.out1, (el) => el.child(h(X[1], 24)))
+      .when(x.dot0, (el) => el.child(div().absolute().left(X[0] - 3).top(MID - 3).size(7).rounded_full().bg(dot)))
+      .when(x.dot1, (el) => el.child(div().absolute().left(X[1] - 3).top(MID - 3).size(7).rounded_full().bg(dot)));
+  }
+
+  row(t, r, files, rail) {
     const st = this.tree;
     const id = (text) => div().w(26).flex_none().text_size(11.5).text_color(t.dim).truncate().child(text ?? "");
     const hint = (text) => div().flex_none().text_size(11.5).text_color(t.dim).child(text);
@@ -535,18 +552,18 @@ export default class LoomPanel extends View {
         cx.notify();
       })
       .child(div().w(10).flex_none().text_size(11.5).text_color(t.foreground).child(st.marks.has(r.key) ? "✓" : ""))
-      .child(div().w(8).flex_none().text_color(t.dim).child(r.stacked ? "│" : ""));
+      .child(this.railCell(t, rail ?? {}, r.gap));
     if (r.type === "header") {
       return base.child(id(r.id)).child(div().text_color(t.muted).child("local changes"))
         .when(!tree.isOpen(st, r) && files > 0, (el) => el.child(hint(`(${files} ${files === 1 ? "file" : "files"})`)));
     }
     if (r.type === "cfile") {
-      return base.pl(34).child(id(r.id)).child(div().w(20).flex_none().text_size(11.5).text_color(t.dim).child(r.status))
+      return base.child(div().w(24).flex_none()).child(id(r.id)).child(div().w(20).flex_none().text_size(11.5).text_color(t.dim).child(r.status))
         .child(div().flex_1().min_w(0).truncate().child(r.path));
     }
     if (r.type === "file") {
       const color = r.state === "conflicted" ? t.blocked : r.state === "untracked" ? t.dim : t.foreground;
-      return base.pl(22).child(id(r.id)).child(div().w(20).flex_none().text_size(11.5).text_color(color).child(r.status))
+      return base.child(div().w(12).flex_none()).child(id(r.id)).child(div().w(20).flex_none().text_size(11.5).text_color(color).child(r.status))
         .child(div().flex_1().min_w(0).truncate().text_color(color).child(r.path));
     }
     if (r.type === "branch") {
@@ -555,11 +572,11 @@ export default class LoomPanel extends View {
         .child(div().flex_none().text_size(11.5).text_color(t[m.color]).tooltip(m.tip).child(m.mark));
     }
     if (r.type === "commit") {
-      return base.pl(r.depth ? 22 : 10).child(id(r.id)).child(div().flex_1().min_w(0).truncate().child(r.subject))
+      return base.child(id(r.id)).child(div().flex_1().min_w(0).truncate().child(r.subject))
         .when(r.files.length > 0 && !tree.isOpen(st, r), (el) => el.child(hint(`(${r.files.length} ${r.files.length === 1 ? "file" : "files"})`)));
     }
     if (r.type === "upstream") {
-      return base.child(div().flex_none().text_color(t.dim).child("●")).child(div().min_w(0).truncate().child(r.label))
+      return base.child(div().min_w(0).truncate().child(r.label))
         .child(div().flex_1().min_w(0).truncate().text_size(11.5).text_color(t.dim).child(`${r.hash} ${r.subject}`))
         .when(r.ahead > 0, (el) => el.child(div().flex_none().text_size(11.5).text_color(t.working).child(`+${r.ahead} new`)));
     }

@@ -107,24 +107,27 @@ export function buildRows(graph) {
     section = false;
     rows.push(r);
   };
-  const commit = (c, depth) => push({ type: "commit", key: c.oid, id: c.id, oid: c.oid, hash: c.hash, subject: c.subject, files: c.files ?? [], depth });
+  const commit = (c) => push({ type: "commit", key: c.oid, id: c.id, oid: c.oid, hash: c.hash, subject: c.subject, files: c.files ?? [] });
   const lc = graph.local_changes;
   if (lc) {
     push({ type: "header", key: lc.id ?? "zz", id: lc.id ?? "zz" });
     for (const f of lc.files ?? []) push({ type: "file", key: `file:${f.id}`, id: f.id, path: f.path, status: `${f.index}${f.worktree}`, state: f.state });
   }
   section = true;
-  for (const c of graph.loose_commits ?? []) commit(c, 0);
+  for (const c of graph.loose_commits ?? []) commit(c);
   const groups = graph.branches ?? [];
   groups.forEach((g, i) => {
-    // The stack line runs from a group to the group it is stacked on, when that one is next.
+    // A group's lane runs on into the group it is stacked on, when that one is next.
     const stacked = Boolean(g.stacked_on) && Boolean(groups[i + 1]?.names?.some((n) => n.name === g.stacked_on));
     const from = rows.length;
     section = true;
     const oids = (g.commits ?? []).map((c) => c.oid);
     for (const n of g.names ?? []) push({ type: "branch", key: `branch:${n.id}`, id: n.id, name: n.name, remote: n.remote, oids });
-    for (const c of g.commits ?? []) commit(c, 1);
-    for (const r of rows.slice(from)) r.stacked = stacked;
+    for (const c of g.commits ?? []) commit(c);
+    for (const r of rows.slice(from)) {
+      r.stacked = stacked;
+      r.group = i;
+    }
   });
   const up = graph.upstream;
   section = true;

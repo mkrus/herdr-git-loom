@@ -90,3 +90,10 @@ export function messageParts(text) {
     return parts.filter((p) => p.code || p.text);
   });
 }
+
+// A long folder shows its end, which names the repo or worktree: …/worktrees/ios-widgets-small.
+// It counts folder names only: not the "~", and not the empty part before a leading "/".
+export function endPath(p) {
+  const names = String(p).split("/").filter((n) => n && n !== "~");
+  return p.length > 32 && names.length > 3 ? `…/${names.slice(-2).join("/")}` : p;
+}

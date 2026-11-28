@@ -22,7 +22,7 @@ export function visible(rows, st) {
     if (r.type === "file" && !filesShown) continue;
     out.push(r);
     if (r.type === "commit" && isOpen(st, r)) {
-      for (const f of r.files) out.push({ type: "cfile", key: `cfile:${f.id}`, id: f.id, commit: r.oid, path: f.path, status: String(f.index ?? "").trim() });
+      for (const f of r.files) out.push({ type: "cfile", key: `cfile:${f.id}`, id: f.id, commit: r.oid, group: r.group, stacked: r.stacked, path: f.path, status: String(f.index ?? "").trim() });
     }
   }
   return out;

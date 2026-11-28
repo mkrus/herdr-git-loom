@@ -19,6 +19,10 @@ Each rule loses its marker when the code makes it true.
 - **Panel header**: the title "git loom" and a gear button.
   The gear opens the settings dialog.
 - **Folder line**: the repo folder with `~` for home, and the integration branch from `integration_branch`.
+  A folder longer than 32 characters, with more than three names (`~` is not a name), shows `…/` and its last two names.
+  An example is `…/worktrees/ios-widgets-small`.
+  Any other long folder is cut at its end.
+  The full folder is in its tooltip.
 - **Notice line**: one line of dim text at the foot of the panel, for a short refusal such as a refused `Space`, and for the state after `A`.
   It clears on the next key.
   A reload sets no notice.
@@ -30,9 +34,20 @@ Each rule loses its marker when the code makes it true.
   Commits in `loose_commits` show on the integration line, as the TUI draws them.
   Each row shows its short ID, except the upstream row and the context-commit rows, which have none.
   A commit row omits the abbreviated hash.
-  Branch groups show a stack line to the group below, as the TUI draws it.
   The sections are the local changes, the loose commits, each branch group, and the upstream marker with its context commits.
-  Graph connector rows are not shown as rows, so the cursor has nothing to skip.
+- **Graph rail**, left of each row, as git-loom's status draws its graph (git-loom spec 001):
+  - The integration line runs from a corner at `[local changes]` down to a dot at the upstream marker.
+  - Each loose commit, and the upstream marker, has a dot on it.
+  - Each branch group has a lane to the right of the integration line.
+    It opens with a corner at its first name (`╭─`) and has a dot at each commit.
+    On its last row it closes into the integration line (`├╯`).
+  - A group stacked on the group below keeps its lane open into that group, as the TUI's `││` does.
+  - An empty group opens and closes on its one row.
+  - A short line leads from the lane to each branch name, and to `[local changes]`.
+  - The lines are 1px in `border`, and the dots are 7px in `muted`.
+    The lines run on through the gaps between sections, and the rail sits at the same place on every row.
+- **No connector rows**: the TUI's `├╯` rows are not rows here.
+  A lane closes on a row, so the cursor has nothing to skip.
 - **Row marks**:
   a collapsed commit with files shows a dim "(N files)";
   a branch shows its remote state (synced, different, gone, never pushed) as a shape, never only a color;
@@ -358,8 +373,9 @@ See [ADR-002](docs/decisions.md#adr-002-v1-key-scope).
   - `folder.js`: finds the folder from `focused()` and `panes()`.
   - `agent.js`: finds a Claude Code session's folder from its session file and transcript.
   - `tree.js`: the cursor, the open state and the marks.
+  - `rail.js`: which lines and dots each row's rail has.
   - `watch.js`: the folder watch, the ignore filter and the fallback timer.
-  - `rules.js`: the Esc step, the float's edges and the split limits.
+  - `rules.js`: the Esc step, the float's edges and the split limits, and the long-folder shortening.
   - `settings.js`: the settings dialog.
   - `store.js`: the settings in shared state.
   - `tui.js`: opens `git-loom tui` in a tab.
