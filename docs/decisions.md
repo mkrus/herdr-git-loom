@@ -1,0 +1,206 @@
+# Decisions
+
+| ID | Title | Status |
+|----|-------|--------|
+| [ADR-001](#adr-001-data-source-contract) | Data-source contract | Accepted |
+| [ADR-002](#adr-002-v1-key-scope) | v1 key scope | Accepted |
+| [ADR-003](#adr-003-placement-and-overlap) | Placement and overlap | Accepted |
+| [ADR-004](#adr-004-the-panel-follows-the-active-tab) | The panel follows the active tab | Accepted |
+| [ADR-005](#adr-005-one-diff-view-setting) | One diff view setting | Accepted |
+| [ADR-006](#adr-006-refresh-by-folder-watch-with-a-slow-timer) | Refresh by folder watch with a slow timer | Accepted |
+
+## ADR-001: Data-source contract
+
+Status: accepted.
+
+### Context
+
+The panel shows the git-loom status tree.
+git-loom has a published JSON form of it, the agent mode graph (git-loom spec 019).
+The TUI (spec 020) gets its diffs from plain `git`.
+
+### Options
+
+- Parse the rendered `git-loom status -f` text.
+  It breaks when glyphs or colors change.
+- Link git-loom as a library.
+  A JavaScript mod cannot.
+- Read the JSON graph, and take diffs from plain `git`.
+
+### Decision
+
+- The tree comes from `git-loom --agent status -f`.
+  `graph.schema` must be 1.
+  Any other schema shows a clear message, and no tree.
+- Diffs come from plain `git`, as the TUI does.
+  The commands are in the table of [RECIPE.md](../RECIPE.md#data).
+- The panel parses no rendered text.
+- The checks run before `status`: remote space, `git rev-parse --show-toplevel` (not a repo), then the git dir for a paused operation.
+- A paused operation is found from `rebase-merge`, `rebase-apply`, `MERGE_HEAD`, `CHERRY_PICK_HEAD` and `loom/state.json` in the git dir, never from message text.
+  With `loom/state.json`, the panel runs `status` on purpose to get its error `message`, and shows it with an "Open git loom" button.
+  With only git's files, the panel shows its own text per operation kind and no button, since the TUI cannot continue a plain git operation.
+- A missing git-loom is an `exec` rejection of `git-loom` after the folder is known good.
+  Other error text is git-loom's own, as is.
+  The panel's own messages are: remote, folder not found, not a repo, not installed, plain git pause, wrong schema and an unreadable answer.
+- "Show hidden branches" is a setting.
+  When on, `status` runs with `--all`.
+
+### Consequences
+
+- A schema bump in git-loom shows a message until the panel supports it.
+  git-loom ships a bump in a minor release, so this can happen on an update.
+- The panel and the TUI show one graph, since both build it from the same sections.
+- Every `git` call uses `--no-optional-locks`.
+
+## ADR-002: v1 key scope
+
+Status: accepted.
+
+### Context
+
+The owner wants the panel to support the same shortcuts as the TUI.
+The TUI's action keys run loom commands with prompts, menus and a hunk selector.
+That needs a terminal, and a lot of UI.
+
+### Options
+
+- No keys in v1.
+- All keys, actions included.
+- The view keys, and one key that opens the TUI for actions.
+
+### Decision
+
+- v1 has the view keys of spec 020: move, open and close, `Space` mark, `Tab`, `PgUp`/`PgDn`, `R`/`F5`, `A`, `+`/`-`, `?`.
+- `O` opens `git-loom tui` in a Herdr tab, for actions.
+- The action keys `c C f F m s S b d a r M U u p P`, with the action log `L` and the trace `T`, are listed in the spec as **Not built**, for a later milestone.
+- `O` and the command `loom-panel.openTui` open the TUI.
+- There are no resize keys.
+
+### Consequences
+
+- The panel never changes the repo in v1.
+- Marked rows have no action to use them yet.
+  It stays, so the keys match the TUI and the later milestone needs no change.
+- A later reader must not add one action key alone.
+  The actions need prompts and confirmations as a set.
+
+## ADR-003: Placement and overlap
+
+Status: accepted.
+
+### Context
+
+The owner's `sidebar-right` column holds other panels.
+space-patrol arranges that column with `layout.set` and turns its blocks into tabs.
+gitview and space-patrol already offer git features.
+
+### Decision
+
+- The mod is a new block in the `sidebar-right` column.
+  The README gives the JSON line, and the owner adds it.
+- `install.sh` never edits a layout.
+- The mod joins space-patrol's right-sidebar tabs by itself, with its own icon.
+- The mod complements gitview and space-patrol's "git loom" menu item.
+  It changes neither.
+
+### Consequences
+
+- The mod does nothing until the owner adds the block.
+- space-patrol's `panels.js` picks a tab icon by mod name, and shows none for an unknown mod.
+- loom-panel ships its icon and names it with the key `icon` in its own `mod.json`.
+  Herdr's `mod.json` has no such field: it is a convention between the owner's mods.
+  Reading the key is a change in herdr-space-patrol, which belongs to that repo.
+- Someone must not move the block out of the column, or the tab goes with it.
+
+## ADR-004: The panel follows the active tab
+
+Status: accepted.
+
+### Context
+
+A space has many tabs and panes, and agents may work in worktrees.
+The panel needs one folder.
+
+### Decision
+
+- The folder is the live folder of the focused terminal or agent pane in the active tab.
+- With the focus on a mod pane, it keeps the last folder.
+- With no focused terminal, it takes the tab's first terminal.
+- It uses the pane's live folder, not the folder of the space.
+  An agent in a worktree has that worktree as its folder.
+- Remote spaces are not supported.
+- The panel's `O` key and `loom-panel.openTui` use this folder.
+
+### Consequences
+
+- The tree changes when focus moves between panes in different folders.
+- The space's own folder, which is where the space was made, is never used.
+
+## ADR-005: One diff view setting
+
+Status: accepted.
+
+### Context
+
+The owner wants the diff under the tree, or in a floating window.
+
+### Decision
+
+- One global setting, "Diff view", with "Bottom" and "Float".
+  It is not per space and not per tab.
+- It is chosen in a settings dialog, from a gear in the panel header and a palette command.
+- "Bottom" has a drag handle, and its size is kept.
+- "Float" is a movable window that follows the cursor row live.
+  It is resizable by its edges, and its size and place are kept across restarts.
+  `Esc` or its close button hides it.
+
+### Consequences
+
+- Only one view exists at a time, so the code keeps one diff state.
+- The panel keeps the keyboard in both modes.
+  The float never takes it, and `Tab` moves the arrows between tree and diff.
+
+## ADR-006: Refresh by folder watch with a slow timer
+
+Status: accepted.
+
+### Context
+
+The TUI reloads every 2 s when a file fingerprint of `HEAD`, the refs, the index and a paused operation changes.
+That fingerprint leaves out working-tree edits.
+A mod cannot read git's files cheaply, and the panel is mostly watched while an agent edits files.
+
+### Options
+
+- Copy the TUI's file fingerprint.
+  A mod has no cheap read of git's files, and the fingerprint misses working-tree edits.
+- Poll `git status` every 2 s.
+  This costs a process per tick on a large repo.
+- Watch the folders, with a slow timer as a fallback.
+
+### Decision
+
+- `watchFolder` on the repo's top folder, for the working tree.
+  A linked worktree keeps its state outside it, since `.git` is a file there.
+  `HEAD`, the index, `rebase-merge` and `loom/state.json` live in `git rev-parse --absolute-git-dir`.
+  The refs live in `--git-common-dir`.
+  The panel watches those two folders as well, when they lie outside the top folder.
+- A leading and trailing throttle of 2 s: the first event reloads, and events in the window cause one reload at its end.
+- A batch of events whose paths are all git-ignored does not reload, since macOS watches ignored folders and a build would fire constantly.
+  `git check-ignore --stdin` decides, so the panel keeps no list.
+  A path in a watched git dir always reloads.
+- A 10 s timer compares `HEAD`, `git for-each-ref` and `git --no-optional-locks status --porcelain=v2` output.
+  It is the fallback for a watch that the system reclaims or rejects.
+  It costs three git calls per 10 s while the window and the panel show, which is accepted for a fallback.
+- This replaces the TUI's 2 s file fingerprint.
+- A reload shows no notice.
+  A ⟳ mark in the header shows auto-reload, dim when off.
+- `R` and `F5` reload at once.
+  `A` toggles auto-reload for the session.
+- A change of folder reloads at once.
+
+### Consequences
+
+- Every git call uses `--no-optional-locks`.
+  A call that rewrites the index would be seen again by the watch: a loop.
+- An index rewrite by another tool reloads once, as in the TUI.
