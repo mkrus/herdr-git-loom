@@ -3,7 +3,8 @@
 import { View, div, svg } from "gpui-kit";
 import { v_flex, h_flex, ScrollHandle, VirtualListScrollHandle } from "gpui-base";
 import { spaces, panes, focused, terminals, run, theme, nextCommand, checking, home, props, window, openOverlay, closeOverlay, settings as appSettings } from "herdr";
-import { follow } from "./folder.js";
+import { follow, focusedAgent } from "./folder.js";
+import { findConfig, readSession, readCwd, nextRecord, lookForConfig } from "./agent.js";
 import { load, statusContext } from "./loom.js";
 import { fetchDiff, scrollStep, tabWidth, view } from "./diff.js";
 import { diffPane, DIFF_ROW } from "./diffpane.js";
@@ -15,6 +16,8 @@ import { settingsView } from "./settings.js";
 import { openTui } from "./tui.js";
 import * as tree from "./tree.js";
 
+// How often the focused Claude Code session's folder is read again.
+const AGENT_MS = 2000;
 const icon = (name, size = 12) => svg(`mods/workspace-chrome/${name}.svg`).size(size).flex_none();
 const shortPath = (p) => {
   const h = home();
@@ -71,7 +74,9 @@ export default class LoomPanel extends View {
     this.tree = tree.newTree();
     this.back = null; // where Esc and q return: { pane, terminal } from focused()
     this.last = new Map(); // tab id -> the folder it showed
-    this.where = follow(this.last);
+    this.agents = new Map(); // terminal -> its Claude Code process: { pid, dir, transcript, start, cwd, failed }
+    this.agentBusy = false;
+    this.where = follow(this.last, this.agents);
     this.result = null; // the last load: { folder, ...loom.js result }
     this.notice = "";
     this.n = 1; // commits at and before the base, for this folder
@@ -91,6 +96,7 @@ export default class LoomPanel extends View {
     this.watch = new Watcher({ cx, reload: () => this.reload(cx), enabled: () => settings().auto && window()?.visible !== false });
     if (checking()) return;
     cx.timer.every(TICK_MS, () => this.tick());
+    cx.timer.every(AGENT_MS, () => this.lookAgent(this.acx, true));
     cx.spawn(async (cx) => {
       for (;;) {
         const c = String(await nextCommand()).split(".").pop();
@@ -210,6 +216,35 @@ export default class LoomPanel extends View {
         }
       } finally {
         this.busy = false;
+      }
+    });
+  }
+
+  // Reads the focused Claude Code session's folder: at once for a new one, else on the timer.
+  // A new process in the terminal starts over. Its config folder is found once (lookForConfig says
+  // when a missing one is looked for again); its small session file is read on each look, since the session can change.
+  lookAgent(cx, again = false) {
+    const a = focusedAgent();
+    const prev = this.agents.get(a?.terminal);
+    const known = prev?.pid === a?.pid;
+    if (!a || this.agentBusy || (!again && known) || window()?.visible === false) return;
+    this.agentBusy = true;
+    cx.spawn(async (cx) => {
+      try {
+        let base = known ? prev : { pid: a.pid };
+        const now = Date.now();
+        if (lookForConfig(base, now)) base = { ...base, dir: await findConfig(a.pid), firstAt: base.firstAt ?? now, lookedAt: now };
+        const session = base.dir ? await readSession(base.dir, a.pid) : null;
+        const next = nextRecord(base, session, session ? await readCwd(session.transcript) : null);
+        if (next.failed && !base.failed) console.log(`loom-panel: no folder from the session of terminal ${a.terminal}`);
+        this.agents.set(a.terminal, next);
+        this.agentErr = null;
+        if (next.cwd !== prev?.cwd || !known) cx.notify();
+      } catch (err) {
+        if (String(err) !== this.agentErr) console.log(`loom-panel: session folder failed: ${err}`);
+        this.agentErr = String(err);
+      } finally {
+        this.agentBusy = false;
       }
     });
   }
@@ -365,7 +400,8 @@ export default class LoomPanel extends View {
     if (this.role === "help") return this.helpView(t);
     if (this.role === "settings") return settingsView(t, this);
     if (this.role === "diff") return floatView(t, this);
-    this.where = follow(this.last);
+    this.where = follow(this.last, this.agents);
+    if (!checking()) this.lookAgent(this.acx);
     this.drawnAt = Date.now();
     if (this.hidden && window()?.visible !== false && !checking()) this.tick(true);
     const { auto } = settings();

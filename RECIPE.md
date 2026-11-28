@@ -150,7 +150,22 @@ Each rule loses its marker when the code makes it true.
   - The focus on a mod pane keeps the last folder.
   - With no focused terminal, the folder last shown for that tab gives it.
     A tab that has shown none uses its first terminal.
-  - An agent in a worktree has that worktree as its folder, so the tree shows that worktree.
+  - A Claude Code pane gives its session's folder instead, so the tree follows the session into a worktree.
+    Claude Code keeps its process in the folder it started in, so the pane's live folder stays there.
+    The session's folder is often a subfolder of the repo, which git-loom accepts.
+  - The panel finds the config folder with the session file `<config>/sessions/<pid>.json` once per process.
+    `<config>` is the process's `CLAUDE_CONFIG_DIR`, read with `ps -wwE`, else `~/.claude`, else a `~/.claude-*` folder.
+    With no session file, it looks on each look for the first 10 s, then about every 30 s.
+  - It reads the session file on each look, since a new session (`/clear`, `/resume`) in the same process gets a new id.
+    The file names the transcript `<config>/projects/<start folder>/<sessionId>.jsonl`.
+    The start folder's name there has each character other than a letter or digit as `-`.
+  - The folder is the last `cwd` in the last 64 KB of the transcript, or in the last 1 MB when those hold none.
+    It is read at once for a newly focused Claude Code pane, then every 2 s while one has the focus.
+  - A read that finds no folder keeps the folder from before, also for a new session, and the log notes it once.
+    A new session (`/clear`) does not move the process, and a resumed one has its folders in its transcript.
+    With no folder yet, the session's start folder stands in; with no session file, the pane's live folder.
+  - The session's folder counts only while the same process runs in the pane.
+    When Claude Code exits, or a new one starts there, the pane's own folder is back until the new session is read.
   - A change of folder reloads the tree at once.
   - A tab switch does the same.
   See [ADR-004](docs/decisions.md#adr-004-the-panel-follows-the-active-tab).
@@ -341,6 +356,7 @@ See [ADR-002](docs/decisions.md#adr-002-v1-key-scope).
   - `diff.js`: the diff commands of the table.
   - `diffpane.js` and `float.js`: the diff under the tree, and the float window.
   - `folder.js`: finds the folder from `focused()` and `panes()`.
+  - `agent.js`: finds a Claude Code session's folder from its session file and transcript.
   - `tree.js`: the cursor, the open state and the marks.
   - `watch.js`: the folder watch, the ignore filter and the fallback timer.
   - `rules.js`: the Esc step, the float's edges and the split limits.
@@ -350,7 +366,7 @@ See [ADR-002](docs/decisions.md#adr-002-v1-key-scope).
 - `mods/loom-panel-focus/`: a launcher that draws nothing and closes itself, a 2 px window without a frame.
   `reveal.js` finds the `layout.show` and `layout.select` commands from `layout()`, and `main.js` runs them.
   It waits 150 ms after a change, since the panel hears commands once it is drawn.
-- `exec(cmd, args, { cwd })` for every program: `git-loom`, `git`, `ls` (the paused check), `sh` (the check-ignore stdin and `command -v git-loom`) and `test` (the folder check for `O`).
+- `exec(cmd, args, { cwd })` for every program: `git-loom`, `git`, `ls` (the paused check), `sh` (the check-ignore stdin, `command -v git-loom` and the session file search), `tail` (the transcript) and `test` (the folder check for `O`).
   `hc` starts the TUI tab.
   `init()` starts nothing while `checking()` is true.
 - The `O` tab starts as space-patrol starts its git loom tab:

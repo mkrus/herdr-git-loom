@@ -127,7 +127,9 @@ The panel needs one folder.
 - With the focus on a mod pane, it keeps the last folder.
 - With no focused terminal, it takes the tab's first terminal.
 - It uses the pane's live folder, not the folder of the space.
-  An agent in a worktree has that worktree as its folder.
+- A Claude Code pane gives its session's folder, from the session's transcript.
+  Claude Code keeps its process in its start folder and moves into a worktree only inside itself,
+  so Herdr's live folder for the pane does not follow it.
 - Remote spaces are not supported.
 - The panel's `O` key and `loom-panel.openTui` use this folder.
 
@@ -135,6 +137,8 @@ The panel needs one folder.
 
 - The tree changes when focus moves between panes in different folders.
 - The space's own folder, which is where the space was made, is never used.
+- The panel reads Claude Code's files, whose layout Claude Code does not publish.
+  If they change, the panel shows the session's start folder, or the pane's live folder, without a warning.
 
 ## ADR-005: One diff view setting
 
