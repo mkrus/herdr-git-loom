@@ -205,13 +205,15 @@ See [ADR-002](docs/decisions.md#adr-002-v1-key-scope).
 - **`Esc`** does one step per press:
   it closes the float if open, else clears the marked rows if any, else gives the keyboard back to the pane that had it.
 - **`q`** always gives the keyboard back at once, as space-patrol does.
-- **Focus command**: `loom-panel.focus` gives the panel the keyboard.
+- **Focus command**: `mod.open:loom-panel-focus` brings the panel to the front and gives it the keyboard.
+  It selects the panel's tab in each stack that holds it, shows each hidden column above it, then sends `loom-panel.focus`.
+  A layout without the panel gives a Herdr toast, and so does an error.
   It is bindable in `keys.json`.
-  The repo ships a `keys.json` to merge, as herdr-space-patrol does, with `cmd-alt-l` bound to `loom-panel.focus`.
+  The repo ships a `keys.json` to merge, as herdr-space-patrol does, with `cmd-alt-l` bound to `mod.open:loom-panel-focus`.
   The README says to merge it.
   `install.sh` checks that the key is free.
   It reads `keys.json` in `${HERDR_APP_HOME:-$HOME/.config/herdr-app}`, the same folder it installs into, as the sibling's `install.sh` does.
-  The key counts as free when it is unbound or already bound to `loom-panel.focus`.
+  The key counts as free when it is unbound, or bound to `mod.open:loom-panel-focus` or `loom-panel.focus`.
   The panel remembers the pane that had focus.
 - **No resize keys.**
   `Ctrl-←` and `Ctrl-→` (the TUI's pane width) have no meaning here.
@@ -290,11 +292,16 @@ See [ADR-002](docs/decisions.md#adr-002-v1-key-scope).
 
 ### Commands
 
-- `loom-panel.focus`: focus the panel.
+- `mod.open:loom-panel-focus`: bring the panel to the front and focus it.
+  It works while the panel's tab is hidden.
+- `loom-panel.focus`: focus the panel, while it shows.
 - `loom-panel.settings`: open the settings dialog.
 - `loom-panel.openTui`: open `git-loom tui` in a tab, in the panel's current folder.
   Its palette entry is "Open git loom TUI".
-  The three are in the command palette, and bindable in `keys.json`.
+  It and `loom-panel.settings` work only while the panel shows.
+  The palette lists `mod.open:loom-panel-focus`, `loom-panel.settings` and `loom-panel.openTui`.
+  `loom-panel.focus` has no palette entry.
+  All four are bindable in `keys.json`.
 
 ## Built from
 
@@ -314,12 +321,15 @@ See [ADR-002](docs/decisions.md#adr-002-v1-key-scope).
   - `settings.js`: the settings dialog.
   - `store.js`: the settings in shared state.
   - `tui.js`: opens `git-loom tui` in a tab.
+- `mods/loom-panel-focus/`: a launcher that draws nothing and closes itself, a 2 px window without a frame.
+  `reveal.js` finds the `layout.show` and `layout.select` commands from `layout()`, and `main.js` runs them.
+  It waits 150 ms after a change, since the panel hears commands once it is drawn.
 - `exec(cmd, args, { cwd })` for every program: `git-loom`, `git`, `ls` (the paused check), `sh` (the check-ignore stdin and `command -v git-loom`) and `test` (the folder check for `O`).
   `hc` starts the TUI tab.
   `init()` starts nothing while `checking()` is true.
 - The `O` tab starts as space-patrol starts its git loom tab:
   `hc run --bg --no-parent --rm --cwd <folder> --label herdr.space=<id> --label herdr.tab=<new id> -- <full path of git-loom> tui`.
-- `install.sh` copies `mods/loom-panel/` to `${HERDR_APP_HOME:-~/.config/herdr-app}/mods/loom-panel`, as in herdr-space-patrol.
+- `install.sh` copies `mods/loom-panel/` and `mods/loom-panel-focus/` to `${HERDR_APP_HOME:-~/.config/herdr-app}/mods/`, as in herdr-space-patrol.
 
 ## Watch out
 
@@ -329,6 +339,10 @@ See [ADR-002](docs/decisions.md#adr-002-v1-key-scope).
   The panel must not make its own.
 - A worktree has its own paused state.
   The panel reads the folder's own repo.
+- Herdr sends `<mod>.<command>` to shown copies only.
+  A key bound to `loom-panel.focus` does nothing while another tab of the sidebar is in front.
+- The launcher's 150 ms wait is fixed, and Herdr does not say whether a command arrived.
+  A panel that draws later shows, but does not get the keyboard.
 - A mod reached through a symlink is not reloaded when its files change: copy it in (`install.sh`).
 - A mod's popup stops its async work when it closes.
   The panel hands work that waits to the main view through shared state.
@@ -338,6 +352,7 @@ See [ADR-002](docs/decisions.md#adr-002-v1-key-scope).
 ## Done when
 
 - The ⟳ shows in the header, and is dim after `A`.
+- With another sidebar tab in front, `cmd-alt-l` shows the panel and gives it the keyboard.
 - An idle repo does not reload in a loop: the panel's own reads cause no watch events that reload it.
 - A folder that does not exist shows "Folder not found".
 - A `git-loom` that prints no JSON shows "git-loom gave no readable answer".

@@ -1,5 +1,8 @@
 # Milestone 1: Loom panel v1
 
+`RECIPE.md` is the spec, and it wins where this plan differs.
+It binds `cmd-alt-l` to `mod.open:loom-panel-focus`, where this plan names `loom-panel.focus`.
+
 ## The request
 
 The owner wants a Herdr panel for the right sidebar.

@@ -1,5 +1,5 @@
 {
   "global": {
-    "cmd-alt-l": "loom-panel.focus"
+    "cmd-alt-l": "mod.open:loom-panel-focus"
   }
 }

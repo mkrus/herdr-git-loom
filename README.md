@@ -65,11 +65,14 @@ Press `O` to act in the TUI.
 
 ## Commands
 
-The commands are in the command palette, and you can bind them in `keys.json`.
+You can bind the commands in `keys.json`.
+Those with a palette entry are in the command palette too.
+Herdr sends `loom-panel.*` commands to a panel that shows, so they do nothing while another sidebar tab is in front.
 
 | Command | Palette entry | Action |
 |---------|---------------|--------|
-| `loom-panel.focus` | Focus the git loom panel | Give the panel the keyboard |
+| `mod.open:loom-panel-focus` | Focus the git loom panel | Bring the panel to the front and give it the keyboard |
+| `loom-panel.focus` | | Give the panel the keyboard, while it shows |
 | `loom-panel.settings` | Open the git loom settings | Open the settings dialog |
 | `loom-panel.openTui` | Open git loom TUI | Open `git-loom tui` in a tab, in the panel's folder |
 
@@ -77,7 +80,7 @@ The commands are in the command palette, and you can bind them in `keys.json`.
 
 1. Clone this repo and run `./install.sh`.
    It needs `rsync`.
-   It copies `mods/loom-panel` into `~/.config/herdr-app/mods/`, or into `$HERDR_APP_HOME/mods/` when that is set.
+   It copies `mods/loom-panel` and `mods/loom-panel-focus` into `~/.config/herdr-app/mods/`, or into `$HERDR_APP_HOME/mods/` when that is set.
    Run it again to update.
 2. Add the panel to the `sidebar-right` column of your layout, as a child of the column or of its tab stack:
 
@@ -88,8 +91,8 @@ The commands are in the command palette, and you can bind them in `keys.json`.
    The panel shows nothing until you add this block.
    `install.sh` never edits a layout.
 3. Merge `keys.json` into `~/.config/herdr-app/keys.json`.
-   It binds `cmd-alt-l` to `loom-panel.focus`.
-   The key works only while a layout with the mod shows.
+   It binds `cmd-alt-l` to `mod.open:loom-panel-focus`.
+   The key needs a layout with the panel in it.
    `install.sh` warns when `cmd-alt-l` is bound to another command.
 4. Install [git-loom](https://github.com/narnaud/git-loom): `cargo install git-loom`.
 

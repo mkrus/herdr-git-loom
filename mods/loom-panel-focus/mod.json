@@ -1,0 +1,5 @@
+{
+  "place": "none",
+  "title": "git loom: focus the panel",
+  "overlay": { "kind": "window", "width": 2, "height": 2, "frame": "none" }
+}

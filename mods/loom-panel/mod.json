@@ -5,7 +5,8 @@
   "palette": [
     {
       "title": "Focus the git loom panel",
-      "command": "loom-panel.focus",
+      "command": "mod.open",
+      "args": { "name": "loom-panel-focus" },
       "words": "keyboard navigate git tree"
     },
     {
