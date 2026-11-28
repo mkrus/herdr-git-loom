@@ -5,7 +5,8 @@ It shows the state of the git repository in the active tab, as the git-loom stat
 Select a working file or a commit, and its diff shows under the tree or in a floating window.
 It follows the folder of the active tab, so an agent's worktree shows when the agent works in one.
 
-Every rule below is **Not built**: the mod has no code yet.
+A rule with the marker **Not built** has no code yet.
+Every other rule is in the code.
 Each rule loses its marker when the code makes it true.
 
 ## What you see
@@ -15,47 +16,41 @@ Each rule loses its marker when the code makes it true.
   Tree rows are 22px.
   Secondary info is 11.5px `dim` text.
   The drag handle is 4px.
-  **Not built**
 - **Panel header**: the title "git loom", a ⟳ mark and a gear button.
   The ⟳ shows while auto-reload is on, and is dim when it is off.
   The gear opens the settings dialog.
-  **Not built**
 - **Folder line**: the repo folder with `~` for home, and the integration branch from `integration_branch`.
-  **Not built**
 - **Notice line**: one line of dim text at the foot of the panel, for a short refusal such as a refused `Space`.
   It clears on the next key.
   A reload sets no notice.
-  **Not built**
 - **Tree**, filling the panel in "Float" mode and the top part in "Bottom" mode.
   One row per entity, in the order of `git-loom status -f`:
   the `[local changes]` header (`zz`), working files, branch names, commits, commit files, the upstream marker, and context commits.
   Empty groups come first, then the top of each stack down, as `branches` lists them.
   An empty branch group shows only its names.
   Commits in `loose_commits` show on the integration line, as the TUI draws them.
-  Each row shows its short ID.
+  Each row shows its short ID, except the upstream row and the context-commit rows, which have none.
   A commit row omits the abbreviated hash.
   Branch groups show a stack line to the group below, as the TUI draws it.
   Graph connector rows are not shown as rows, so the cursor has nothing to skip.
-  **Not built**
 - **Row marks**:
   a collapsed commit with files shows a dim "(N files)";
   a branch shows its remote state (synced, different, gone, never pushed) as a shape, never only a color;
-  a working file shows its `XY` status and is dimmed or tinted by its state (conflicted, tracked, untracked);
+  a working file shows its `XY` status and is tinted when conflicted, dimmed when untracked, and plain when tracked;
   a marked row shows a `✓`.
   The cursor row has a subtle background.
-  **Not built**
 - **Diff, "Bottom" mode**: under the tree, with a 4px drag handle between the two.
   The diff has no colors from git.
   Lines are colored by their first character, with the theme's added and removed colors.
-  **Not built**
-- **Diff, "Float" mode**: a window over the central area with a title bar and a close button.
+  While the diff of a new row loads, the area shows a dim "Loading...".
+- **Diff, "Float" mode**: a window over the Herdr window, with a title bar and a close button.
   It is resizable by its edges.
-  It first opens centered, 60% wide and 70% high of the window.
+  Herdr cannot resize a window live, so an edge drag shows the new size in the title bar, and the window opens again at that size when the button is released.
+  It first opens centered over the whole Herdr window, 60% wide and 70% high.
   The tree takes the whole panel.
-  **Not built**
 - **Settings dialog**: "Diff view", with "Bottom" and "Float", and a switch "Show hidden branches", off by default.
   Changes apply at once.
-  **Not built**
+  The dialog closes on `Esc`, `q` or `Enter`, and has a "Done" button.
 - **Empty states**, each replacing the tree with a message:
   - git-loom not installed: a warning and the line `cargo install git-loom`.
   - Folder not found: "Folder not found", with the folder.
@@ -63,12 +58,13 @@ Each rule loses its marker when the code makes it true.
   - A paused git-loom operation: git-loom's message as the text, and a button "Open git loom" that opens the TUI.
   - A paused plain git operation (no git-loom state): the panel's own text for the kind, such as "A git rebase is in progress. Finish it with git rebase --continue or --abort.", and no button, since the TUI cannot continue it.
   - A remote space: "Not supported on remote spaces".
+  - No folder for the active tab: "No folder".
   - An answer with no readable JSON, or an error with no `message`: "git-loom gave no readable answer (exit N)", with the first line of its stderr.
   - A graph schema other than 1: a message that names the schema found and the one supported.
   - Any other error, a repo with no upstream or integration branch included: git-loom's own `message`, as is.
-  **Not built**
+  - An error while loading that no other state covers: "The panel could not load the tree", with the error text.
+- **Loading**: before the first load result, and after a folder change until the new load lands, the tree area shows a dim "Loading...".
 - **Help dialog** (`?`): the keys of the panel, in groups.
-  **Not built**
 
 ## How it behaves
 
@@ -78,7 +74,6 @@ Each rule loses its marker when the code makes it true.
   The graph has `schema`, `integration_branch`, `cwd_prefix`, `local_changes`, `branches`, `loose_commits`, `upstream` and `context_commits`.
   The panel never parses the rendered tree.
   See [ADR-001](docs/decisions.md#adr-001-data-source-contract).
-  **Not built**
 - **Order of checks** on each load, stopping at the first that applies:
   1. The active space is on another machine: "Not supported on remote spaces", with no `git` call.
   2. `git rev-parse --show-toplevel` in the folder.
@@ -88,7 +83,6 @@ Each rule loses its marker when the code makes it true.
   4. `git-loom --agent status -f`, with `-n` and `--all` as the settings say.
      If `exec` rejects here, the folder is known good, so show the not-installed warning.
      This is the one detector for a missing git-loom.
-  **Not built**
 - **Paused** is detected from the git dir, never from message text.
   One call, `git rev-parse --path-format=absolute --git-path rebase-merge --git-path rebase-apply --git-path MERGE_HEAD --git-path CHERRY_PICK_HEAD --git-path loom/state.json`, gives the five paths.
   A linked worktree gives its own paths.
@@ -107,17 +101,12 @@ Each rule loses its marker when the code makes it true.
     - Cherry-pick (`CHERRY_PICK_HEAD`): "A git cherry-pick is in progress. Finish it with git cherry-pick --continue or --abort."
     - When several exist, rebase wins, then merge, then cherry-pick.
   - `loom/state.json` wins over all three.
-  **Not built**
 - **Schema**: the panel reads `graph.schema` first and accepts only 1.
   Any other value shows the schema empty state, and no tree.
-  **Not built**
 - **Hidden branches**: with "Show hidden branches" on, `status` runs with `--all`.
   The setting is global and kept across restarts.
-  **Not built**
 - **Git calls** use `--no-optional-locks`, and never write the index.
-  **Not built**
 - **Config** is read with `git config --get` in the folder: `loom.statusContext` on each folder change, and `loom.tuiTabWidth` on each reload.
-  **Not built**
 - **Diffs** come from plain `git`, run in the folder, as the TUI does:
 
   | Row | Command |
@@ -136,52 +125,42 @@ Each rule loses its marker when the code makes it true.
   `git diff --no-index` exits 1 when it finds a diff, which is not an error.
   The 512 KB cap below applies to it.
   A branch's commits are the ones in its own group in the JSON.
-  The array is expected newest first, as the tree draws it.
-  Spec 019 gives render order for groups, not for the commits inside one.
-  So the first entry should be the newest and the last the oldest.
-  The coding step confirms this against real output.
+  The array is newest first, as the tree draws it: the first entry is the newest and the last the oldest.
   The branch form equals the TUI's `<parent-of-oldest-owned>..<tip>`.
   An oldest commit with no parent uses the empty tree as the base (`git hash-object -t tree /dev/null`).
   Co-located names share one diff, and a stacked branch shows only its own commits.
-  **Not built**
 - **Diff text limits**:
   above 512 KB of diff text, the first part shows, then "(diff truncated, open git loom for more)".
   This holds for every row, untracked files included.
-  `exec` caps output at 8 MiB.
-  A diff can reach that cap, or `exec` can reject for size.
-  Then the panel shows the first 512 KB it has, or nothing if it has none, then the same truncated text.
+  The cut counts characters (`text.length`), and falls at a line end.
+  An `exec` rejection shows its message as an error.
   A binary file shows "binary file".
   Tabs expand to `loom.tuiTabWidth` spaces, else 4.
   A value below 1 or unparsable is ignored.
   Long diff lines stay whole, with no wrapping.
   The diff scrolls sideways, by shift-wheel or trackpad, in "Bottom" and in "Float" mode.
-  **Not built**
 - **Folder**: the live folder of the focused terminal or agent pane in the active tab.
   - The focus on a mod pane keeps the last folder.
-  - With no focused terminal, the tab's first terminal gives it.
+  - With no focused terminal, the folder last shown for that tab gives it.
+    A tab that has shown none uses its first terminal.
   - An agent in a worktree has that worktree as its folder, so the tree shows that worktree.
   - A change of folder reloads the tree at once.
   - A tab switch does the same.
   See [ADR-004](docs/decisions.md#adr-004-the-panel-follows-the-active-tab).
-  **Not built**
 - **Remote spaces**: the active space on another machine shows "Not supported on remote spaces".
-  **Not built**
 
 ### Tree
 
 - **Commits are collapsed** by default.
   Opening one shows a row per changed file, with its `<commit-sid>:<index>` ID.
-  **Not built**
 - **Local changes start open**, with every staged, unstaged and untracked file.
-  **Not built**
+  A closed header row shows "(N files)" ("(1 file)" for one), as a closed commit row does.
 - **Open state** is keyed by commit OID, so it survives a reload.
   A commit with a new OID closes again.
-  **Not built**
 - **The cursor row** decides the diff.
   Moving the cursor shows the diff of its row.
   In "Float" mode the float follows the cursor live, with no click.
   **Marked rows** are the rows set with `Space`.
-  **Not built**
 
 ### Keys
 
@@ -190,46 +169,42 @@ They are the TUI's keys from spec 020, for the parts the panel has.
 See [ADR-002](docs/decisions.md#adr-002-v1-key-scope).
 
 - **Move**: `↑`/`k` and `↓`/`j` move the cursor in the tree.
-  **Not built**
-- **Open and close**: `→`/`l`/`Enter` opens, `←`/`h` closes.
+- **Open and close**: `→`/`l` opens, `←`/`h` closes, and `Enter` toggles the row open or closed, as git-loom's TUI does.
   `←` on a commit file jumps to its commit and closes it.
-  **Not built**
+  `←` on a working file jumps to the `[local changes]` header and closes it.
 - **`Space`** toggles the mark of the cursor row, and moves down.
   Marked rows hold one class of row: the header, working files, branch names, commits or commit files.
-  A row of another class is refused with a text in the notice line, and the marks stay.
+  A row of another class is refused with `selection holds <class>; Esc clears it` in the notice line, as in the TUI.
+  The marks and the cursor stay put.
   On the upstream row or a context-commit row, `Space` changes no mark and shows "Cannot mark this row" in the notice line.
   The cursor still moves down, as on any row.
   The marks clear on reload, and when a row closes the rows it hides drop out.
-  **Not built**
 - **`Tab`** switches the arrow keys between tree and diff, in "Bottom" and in "Float" mode.
   With the diff focused, `↑`/`k` and `↓`/`j` scroll it.
   `PgUp` and `PgDn` always scroll the diff a page.
   The panel keeps the keyboard in "Float" mode.
   Click focuses and moves.
   The wheel scrolls the tree, and the float directly.
-  **Not built**
 - **`R` and `F5`** reload the tree at once, whether auto-reload is on or off.
-  **Not built**
 - **`A`** toggles auto-reload, for the session only.
   It starts on.
   The ⟳ in the header shows the state.
-  **Not built**
 - **`+` (or `=`) and `-`** show one more or one fewer context commit before the base, and reload.
   The count starts at `loom.statusContext`, else 1, with a floor of 1.
   It is kept for the session only.
   The panel passes it as `-n`.
-  **Not built**
 - **`?`** toggles the help dialog.
-  **Not built**
-- **`O`** runs `loom-panel.openTui`.
+  The help dialog closes on `Esc`, `q` or `?`.
+- **`O`** (`shift-o`, or the character "O") runs `loom-panel.openTui`.
   It opens `git-loom tui` in a new Herdr tab of the active space, in the panel's current folder, for actions.
   The tab closes when the TUI ends.
-  **Not built**
+  The tab runs the full path that `command -v git-loom` finds: `hc run … -- <path> tui`.
+  A refusal shows as a Herdr toast, not in the notice line.
+  The refusals are: no active space, a remote space, no folder, a folder that is missing, git-loom not found, and a failure of `hc`.
+  Once Herdr lists the tab, the panel shows it and names it "git loom".
 - **`Esc`** does one step per press:
   it closes the float if open, else clears the marked rows if any, else gives the keyboard back to the pane that had it.
-  **Not built**
 - **`q`** always gives the keyboard back at once, as space-patrol does.
-  **Not built**
 - **Focus command**: `loom-panel.focus` gives the panel the keyboard.
   It is bindable in `keys.json`.
   The repo ships a `keys.json` to merge, as herdr-space-patrol does, with `cmd-alt-l` bound to `loom-panel.focus`.
@@ -238,12 +213,10 @@ See [ADR-002](docs/decisions.md#adr-002-v1-key-scope).
   It reads `keys.json` in `${HERDR_APP_HOME:-$HOME/.config/herdr-app}`, the same folder it installs into, as the sibling's `install.sh` does.
   The key counts as free when it is unbound or already bound to `loom-panel.focus`.
   The panel remembers the pane that had focus.
-  **Not built**
 - **No resize keys.**
   `Ctrl-←` and `Ctrl-→` (the TUI's pane width) have no meaning here.
   The drag handle sets the "Bottom" split.
   The float is resized by its edges.
-  **Not built**
 - **Action keys, for a later milestone**: `c` `C` `f` `F` `m` `s` `S` `b` `d` `a` `r` `M` `U` `u` `p` `P`, with the action log (`L`) and the trace (`T`) they need.
   Until then, `O` is the way to act.
   **Not built**
@@ -252,17 +225,14 @@ See [ADR-002](docs/decisions.md#adr-002-v1-key-scope).
 
 - **Auto-reload** is on by default.
   With it off, no event and no timer reloads.
-  **Not built**
 - **Watched folders**: the repo's top folder from `git rev-parse --show-toplevel`, which holds the working tree.
   In a linked worktree, `.git` is a file there, and the state is elsewhere:
   `HEAD`, the index, `rebase-merge` and `loom/state.json` live in the worktree's own dir (`git rev-parse --absolute-git-dir`), and the refs in the common dir (`git rev-parse --git-common-dir`).
   The panel also watches each of those two folders that lies outside the top folder.
-  **Not built**
 - **Events** reload the tree, with a throttle that is leading and trailing:
   the first event reloads at once, and events inside the next 2 s cause one more reload when that window ends.
   Events inside that window are filtered the same way as the first one.
   So an agent's edit shows within about 2 s.
-  **Not built**
 - **Ignored folders**: macOS and Windows also report events from git-ignored folders, so a build in `target/` fires all the time.
   A batch with a path inside a watched git dir, or with the root, reloads without a check.
   Otherwise the panel runs `git check-ignore -z --stdin -v -n` on the paths, which reports each path, ignored or not.
@@ -273,29 +243,22 @@ See [ADR-002](docs/decisions.md#adr-002-v1-key-scope).
   - Exit 1: no path is ignored, so it reloads.
   - Exit 128: git failed, so it reloads.
   This is the simplest rule that keeps an agent's edits showing: git decides what is ignored, and the panel keeps no list.
-  **Not built**
 - **One load at a time.**
   A request during a load waits and runs once after it, and the last request wins.
   A result for a folder that is no longer current is dropped.
-  **Not built**
 - **A slow timer**, every 10 s, is the fallback for a watch that is reclaimed or rejected.
   It compares `HEAD`, the output of `git for-each-ref` and the output of `git --no-optional-locks status --porcelain=v2`.
   A difference reloads the tree.
   It costs three git calls per run, which is accepted for a fallback.
   When the panel has not drawn for 30 s, it slows to every 60 s, and goes back to its normal rate at the next draw.
-  **Not built**
 - **No notice** shows after a reload.
-  **Not built**
 - **A successful load** records what the timer compares.
   A failed load keeps the old record, shows its error, and the next event or timer retries.
-  **Not built**
 - **A change of folder** reloads at once, and watches the new folders.
-  **Not built**
 - **No check** while the window is hidden (`window()?.visible` is false), or while the space is remote.
   Herdr gives a mod no "shown" signal, so the panel cannot tell a hidden column or tab from a visible one.
   A visible window with a panel that has not drawn only slows the timer, as above.
   Watch events reload as usual.
-  **Not built**
 
 ### Diff view
 
@@ -303,28 +266,25 @@ See [ADR-002](docs/decisions.md#adr-002-v1-key-scope).
   It is kept across restarts, as is "Show hidden branches".
   It is chosen in the settings dialog, opened from the gear or from the palette command `loom-panel.settings`.
   See [ADR-005](docs/decisions.md#adr-005-one-diff-view-setting).
-  **Not built**
 - **Bottom**: the diff is under the tree.
   A drag handle between them sets the split, and the size is kept.
-  **Not built**
-- **Float**: a movable window over the center.
+- **Float**: a movable window.
   Its size and place are kept across restarts.
   It follows the cursor row live.
   `Esc` or its close button hides it.
   It opens again when the cursor moves.
-  **Not built**
 
 ### Placement
 
 - **A block in `sidebar-right`.**
   The README gives the JSON line, and the owner adds it to the layout.
   `install.sh` never edits a layout.
-  **Not built**
 - **A tab by itself**: space-patrol's right-sidebar tabs take a mod that adds itself to the column.
   The tab has the title "git loom" and its own icon.
-  The mod ships the icon and names it in its own `mod.json` with the key `icon`.
+  The mod ships `icon.svg` and names it in its own `mod.json` with the key `icon`.
   Herdr's `mod.json` has no `icon` field: this key is a convention between the owner's mods.
-  Reading it for the right-sidebar tabs is a change in the herdr-space-patrol repo, not here.
+  The tab shows the icon only after space-patrol reads the key.
+  That is a change in the herdr-space-patrol repo, not here.
   See [ADR-003](docs/decisions.md#adr-003-placement-and-overlap).
   **Not built**
 
@@ -335,29 +295,31 @@ See [ADR-002](docs/decisions.md#adr-002-v1-key-scope).
 - `loom-panel.openTui`: open `git-loom tui` in a tab, in the panel's current folder.
   Its palette entry is "Open git loom TUI".
   The three are in the command palette, and bindable in `keys.json`.
-  **Not built**
 
 ## Built from
 
 - `mod.json`: `place: "none"`, `focusable: true`, `icon` (see Placement), palette entries for its commands.
-  **Not built**
-- One `main.js` view with roles chosen by `props()`: the panel, `settings`, `help`, `diff` (the float).
-  **Not built**
+  `icon.svg` is the icon, and `jsconfig.json` is for the editor.
+- `main.js`: one view with roles chosen by `props()`: the panel, `settings`, `help`, `diff` (the float).
 - Settings in `shared("loom-panel.settings")`: `{ diff: "bottom" | "float", split, float: { w, h }, hidden }`.
   The float's place is kept by its window `key` with `keep`.
-  **Not built**
-- `loom.js`: runs the checks and `git-loom --agent status -f`, checks the schema, builds the rows.
-  `diff.js`: the diff commands of the table.
-  `folder.js`: finds the folder from `focused()` and `panes()`.
-  **Not built**
-- `exec(cmd, args, { cwd })` for every program: `git-loom`, `git` and `ls`.
+- The other files of `mods/loom-panel/`:
+  - `loom.js`: runs the checks and `git-loom --agent status -f`, checks the schema, builds the rows.
+  - `diff.js`: the diff commands of the table.
+  - `diffpane.js` and `float.js`: the diff under the tree, and the float window.
+  - `folder.js`: finds the folder from `focused()` and `panes()`.
+  - `tree.js`: the cursor, the open state and the marks.
+  - `watch.js`: the folder watch, the ignore filter and the fallback timer.
+  - `rules.js`: the Esc step, the float's edges and the split limits.
+  - `settings.js`: the settings dialog.
+  - `store.js`: the settings in shared state.
+  - `tui.js`: opens `git-loom tui` in a tab.
+- `exec(cmd, args, { cwd })` for every program: `git-loom`, `git`, `ls` (the paused check), `sh` (the check-ignore stdin and `command -v git-loom`) and `test` (the folder check for `O`).
+  `hc` starts the TUI tab.
   `init()` starts nothing while `checking()` is true.
-  **Not built**
 - The `O` tab starts as space-patrol starts its git loom tab:
-  `hc run --bg --no-parent --rm --cwd <folder> --label herdr.space=<id> --label herdr.tab=<new id> git-loom tui`.
-  **Not built**
+  `hc run --bg --no-parent --rm --cwd <folder> --label herdr.space=<id> --label herdr.tab=<new id> -- <full path of git-loom> tui`.
 - `install.sh` copies `mods/loom-panel/` to `${HERDR_APP_HOME:-~/.config/herdr-app}/mods/loom-panel`, as in herdr-space-patrol.
-  **Not built**
 
 ## Watch out
 
