@@ -281,8 +281,8 @@ See [ADR-002](docs/decisions.md#adr-002-v1-key-scope).
 - **A slow timer**, every 10 s, is the fallback for a watch that is reclaimed or rejected.
   It compares `HEAD`, the output of `git for-each-ref` and the output of `git --no-optional-locks status --porcelain=v2`.
   A difference reloads the tree.
-  It runs only while the window is visible and the panel is shown.
-  It costs three git calls per 10 s, which is accepted for a fallback.
+  It costs three git calls per run, which is accepted for a fallback.
+  When the panel has not drawn for 30 s, it slows to every 60 s, and goes back to its normal rate at the next draw.
   **Not built**
 - **No notice** shows after a reload.
   **Not built**
@@ -291,7 +291,10 @@ See [ADR-002](docs/decisions.md#adr-002-v1-key-scope).
   **Not built**
 - **A change of folder** reloads at once, and watches the new folders.
   **Not built**
-- **No check** while the window is hidden, or while the panel is not shown.
+- **No check** while the window is hidden (`window()?.visible` is false), or while the space is remote.
+  Herdr gives a mod no "shown" signal, so the panel cannot tell a hidden column or tab from a visible one.
+  A visible window with a panel that has not drawn only slows the timer, as above.
+  Watch events reload as usual.
   **Not built**
 
 ### Diff view

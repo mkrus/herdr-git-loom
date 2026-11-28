@@ -6,7 +6,7 @@ import { exec } from "herdr";
 
 export const SCHEMA = 1;
 
-const git = (cwd, args) => exec("git", ["--no-optional-locks", ...args], { cwd });
+export const git = (cwd, args) => exec("git", ["--no-optional-locks", ...args], { cwd });
 const firstLine = (s) => String(s ?? "").trim().split("\n")[0];
 
 const PAUSED_PATHS = ["rebase-merge", "rebase-apply", "MERGE_HEAD", "CHERRY_PICK_HEAD", "loom/state.json"];

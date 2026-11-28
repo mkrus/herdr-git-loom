@@ -189,9 +189,13 @@ A mod cannot read git's files cheaply, and the panel is mostly watched while an 
 - A batch of events whose paths are all git-ignored does not reload, since macOS watches ignored folders and a build would fire constantly.
   `git check-ignore --stdin` decides, so the panel keeps no list.
   A path in a watched git dir always reloads.
-- A 10 s timer compares `HEAD`, `git for-each-ref` and `git --no-optional-locks status --porcelain=v2` output.
+- A slow timer compares `HEAD`, `git for-each-ref` and `git --no-optional-locks status --porcelain=v2` output.
   It is the fallback for a watch that the system reclaims or rejects.
-  It costs three git calls per 10 s while the window and the panel show, which is accepted for a fallback.
+  Its rates, its cost and when it slows are in [RECIPE.md "Refresh"](../RECIPE.md#refresh).
+- Herdr gives a mod no "shown" signal: a copy in a hidden column, another stack child or a background tab keeps its timers.
+  So the panel cannot stop its checks when it is not shown.
+  It stops only when the window is hidden or the space is remote, and it slows the timer when it has not drawn for a while.
+  A panel that is visible but idle must keep its watch, so watch events always reload.
 - This replaces the TUI's 2 s file fingerprint.
 - A reload shows no notice.
   A ⟳ mark in the header shows auto-reload, dim when off.

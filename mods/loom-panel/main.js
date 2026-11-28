@@ -2,13 +2,14 @@
 
 import { View, div, svg } from "gpui-kit";
 import { v_flex, h_flex, ScrollHandle, VirtualListScrollHandle } from "gpui-base";
-import { panes, focused, terminals, run, theme, nextCommand, checking, home, props, openOverlay, closeOverlay } from "herdr";
+import { panes, focused, terminals, run, theme, nextCommand, checking, home, props, window, openOverlay, closeOverlay } from "herdr";
 import { follow } from "./folder.js";
 import { load, statusContext } from "./loom.js";
 import { fetchDiff, scrollStep, tabWidth, view } from "./diff.js";
 import { diffPane, DIFF_ROW } from "./diffpane.js";
 import { escapeStep, floatAction, rowTitle, SPLIT_MIN, SPLIT_MAX } from "./rules.js";
 import { settings, saveSettings } from "./store.js";
+import { Watcher, TICK_MS, tickDue, seeWindow, loadSeen, changed, loadFailed } from "./watch.js";
 import { MOD, live, publish, openFloat, closeFloat, initFloat, closedFloat, floatView } from "./float.js";
 import { settingsView } from "./settings.js";
 import * as tree from "./tree.js";
@@ -32,7 +33,7 @@ const HELP = [
   ["Open and close", [["→ l", "Open the row"], ["← h", "Close the row, or go to the parent of a file"], ["Enter", "Open or close the row"]]],
   ["Select", [["Space", "Mark the row and move down"], ["Esc", "Clear the marks"]]],
   ["Diff", [["Tab", "Switch the arrow keys between tree and diff"], ["↑ k ↓ j", "Scroll the diff, when it has the keys"], ["PgUp PgDn", "Scroll the diff a page"]]],
-  ["Tree", [["R F5", "Reload the tree"], ["+ =", "Show one more context commit"], ["-", "Show one fewer context commit"]]],
+  ["Tree", [["R F5", "Reload the tree"], ["A", "Turn auto-reload on or off"], ["+ =", "Show one more context commit"], ["-", "Show one fewer context commit"]]],
   ["Panel", [["?", "Show or hide this help"], ["q", "Give the keyboard back"], ["Esc", "Close the diff window, else clear the marks, else give the keyboard back"]]],
 ];
 
@@ -76,7 +77,18 @@ export default class LoomPanel extends View {
     this.asked = null; // the key of the last load asked for
     this.want = null;
     this.busy = false;
+    this.auto = true; // auto-reload, for the session
+    this.rec = null; // what the last good load saw: { folder, snap }
+    this.failed = false; // the last load gave no answer
+    this.ticking = false;
+    this.hidden = false; // the window was hidden at a timer tick; the next tick that sees it visible compares
+    this.drawnAt = Date.now(); // when render last ran
+    this.checkedAt = 0; // when the fallback last compared
+    this.synced = undefined; // the folder the watch was set for
+    this.acx = cx; // the init cx, as the timer and the Watcher use
+    this.watch = new Watcher({ cx, reload: () => this.reload(cx), enabled: () => this.auto && window()?.visible !== false });
     if (checking()) return;
+    cx.timer.every(TICK_MS, () => this.tick());
     cx.spawn(async (cx) => {
       for (;;) {
         const c = String(await nextCommand()).split(".").pop();
@@ -97,7 +109,10 @@ export default class LoomPanel extends View {
 
   async close() {
     if (this.role === "diff") closedFloat(this);
-    else if (!this.role && !checking()) closeFloat();
+    else if (!this.role && !checking()) {
+      this.watch.stop();
+      closeFloat();
+    }
   }
 
   takeFocus() {
@@ -134,8 +149,9 @@ export default class LoomPanel extends View {
           }
           if (w.folder && !w.remote) this.tabW = await tabWidth(w.folder);
           let res;
+          let seen = null;
           try {
-            res = await load({ ...w, n: this.n });
+            ({ seen, res } = await loadSeen(w, () => load({ ...w, n: this.n })));
           } catch (err) {
             res = { kind: "empty", id: "unreadable", text: "The panel could not load the tree", sub: String(err?.message ?? err) };
           }
@@ -149,6 +165,13 @@ export default class LoomPanel extends View {
             this.dgen++;
             this.dkey = null;
             this.result = { ...res, folder: w.folder };
+            this.failed = loadFailed(res);
+            if (!this.failed) this.rec = { folder: w.folder, snap: seen };
+            const watched = w.remote ? null : w.folder;
+            if (watched !== this.synced || (watched && (!this.watch.dirs || this.watch.missing()))) {
+              this.synced = watched;
+              this.watch.sync(watched).catch((err) => console.log(`loom-panel: watch failed: ${err}`));
+            }
           }
           cx.notify();
         }
@@ -156,6 +179,29 @@ export default class LoomPanel extends View {
         this.busy = false;
       }
     });
+  }
+
+  // The fallback for a watch that the system reclaimed or rejected.
+  // A true `now` skips the pace check.
+  async tick(now = false) {
+    const { folder, remote } = this.where;
+    const t = Date.now();
+    const visible = window()?.visible !== false;
+    const seen = seeWindow(this.hidden, visible);
+    if (!visible) this.hidden = true;
+    if (this.ticking || this.busy || !this.auto || !folder || remote || !visible) return;
+    this.hidden = seen.hidden;
+    now = now || seen.catchUp;
+    if (!now && !tickDue({ now: t, drawnAt: this.drawnAt, checkedAt: this.checkedAt })) return;
+    this.ticking = true;
+    this.checkedAt = t;
+    try {
+      if (this.failed || (await changed(this.rec, folder))) this.reload(this.acx);
+    } catch (err) {
+      console.log(`loom-panel: timer failed: ${err}`);
+    } finally {
+      this.ticking = false;
+    }
   }
 
   // Shows the diff of the cursor row. A cached one shows at once; else the last request wins.
@@ -242,6 +288,10 @@ export default class LoomPanel extends View {
     } else if (esc === "marks") tree.clearMarks(st);
     else if (esc === "back" || k === "q") this.goBack();
     else if (k === "r" || k === "shift-r" || k === "f5") this.reload(cx);
+    else if (k === "shift-a" || e.key_char === "A") {
+      this.auto = !this.auto;
+      if (this.auto) this.tick(true);
+    }
     else if (k === "?" || k === "shift-/" || e.key_char === "?") openOverlay({ mod: MOD, kind: "dialog", width: 480, props: { help: true } });
     else if (k === "+" || k === "=" || k === "shift-=" || e.key_char === "+" || k === "-") this.context(k === "-" ? -1 : 1, cx);
     else if (!rows) return;
@@ -281,6 +331,8 @@ export default class LoomPanel extends View {
     if (this.role === "settings") return settingsView(t, this);
     if (this.role === "diff") return floatView(t, this);
     this.where = follow(this.last);
+    this.drawnAt = Date.now();
+    if (this.hidden && window()?.visible !== false && !checking()) this.tick(true);
     const { folder, remote } = this.where;
     const key = `${folder}|${remote}|${settings().hidden}`;
     // render is the one place that sees a folder change, since Herdr calls it on each live change.
@@ -295,7 +347,7 @@ export default class LoomPanel extends View {
       .child(h_flex().h(31).pl(16).pr(10).flex_none().items_center().justify_between().text_size(11.5).text_color(t.dim)
         .child("git loom")
         .child(h_flex().items_center().gap(4)
-          .child(div().tooltip("Auto-reload").child("⟳"))
+          .child(div().tooltip(this.auto ? "Auto-reload is on" : "Auto-reload is off").text_color(this.auto ? t.foreground : t.dim).child("⟳"))
           .child(div().id("loom-gear").size(26).flex_none().flex().items_center().justify_center().rounded(6).cursor_pointer()
             .hover((s) => s.bg(t.hover).text_color(t.foreground)).tooltip("Settings").on_click(() => this.openSettings())
             .child(icon("settings", 14)))))
