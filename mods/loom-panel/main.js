@@ -61,7 +61,6 @@ export default class LoomPanel extends View {
     this.dcache = new Map(); // row key -> { lines, longest }, until the tree reloads
     this.diff = null; // what the diff pane shows: { key, lines, longest }
     this.dkey = null; // the row key the diff was asked for
-    this.cursorKey = null; // the cursor row last drawn, to see a cursor move
     this.opening = false; // the float is being opened
     this.tuiBusy = false; // the TUI tab is being opened
     this.dwant = null;
@@ -349,6 +348,7 @@ export default class LoomPanel extends View {
     const k = e.keystroke;
     const rows = this.rows();
     const st = this.tree;
+    const before = st.cursor;
     let reveal = false;
     this.notice = "";
     const esc = k === "escape" ? escapeStep({ floatOpen: live.id != null, marks: st.marks.size }) : null;
@@ -383,6 +383,8 @@ export default class LoomPanel extends View {
       tree.settle(rows, st);
       this.scroll.scroll_to_item(st.at);
     }
+    // The user's own move shows a dismissed float again; a tree reload or a folder change does not.
+    if (st.cursor !== before) live.dismissed = false;
     cx.stop_propagation();
     cx.notify();
   }
@@ -467,13 +469,7 @@ export default class LoomPanel extends View {
   }
 
   // Hands the diff to the float window, and opens or closes the window.
-  // A cursor move shows a dismissed window again.
   syncFloat(row, cx) {
-    const key = row?.key ?? null;
-    if (key !== this.cursorKey) {
-      this.cursorKey = key;
-      live.dismissed = false;
-    }
     const title = rowTitle(row);
     if (live.diff !== this.diff || live.title !== title || live.focus !== this.diffFocus || live.scroll !== this.dscroll) {
       publish({ diff: this.diff, title, focus: this.diffFocus, scroll: this.dscroll });
@@ -548,6 +544,7 @@ export default class LoomPanel extends View {
       .on_click((_e, cx) => {
         this.takeFocus();
         tree.select(this.rows() ?? [], st, r.key);
+        live.dismissed = false; // a click on a row is the user's pick
         this.notice = "";
         cx.notify();
       })

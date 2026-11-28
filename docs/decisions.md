@@ -156,7 +156,7 @@ The owner wants the diff under the tree, or in a floating window.
 - "Bottom" has a drag handle, and its size is kept.
 - "Float" is a movable window that follows the cursor row live.
   It is resizable by its edges, and its size and place are kept across restarts.
-  `Esc` or its close button hides it.
+  `Esc` or its close button hides it, until the user picks a row.
 
 ### Consequences
 

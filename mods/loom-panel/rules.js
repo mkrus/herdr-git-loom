@@ -26,7 +26,7 @@ export function normalize(raw) {
 export const escapeStep = ({ floatOpen, marks }) => (floatOpen ? "float" : marks > 0 ? "marks" : "back");
 
 // What the panel does about the float window: "open", "close" or "none".
-// A dismissed float stays closed until the cursor moves.
+// A dismissed float stays closed until the user picks a row: a key that moves the cursor, or a click.
 // With no row (no tree) an open window closes, and it opens again when a row returns.
 export function floatAction({ diff, open, dismissed, haveRow }) {
   if (diff !== "float" || !haveRow) return open ? "close" : "none";

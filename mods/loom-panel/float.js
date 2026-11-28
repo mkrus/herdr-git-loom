@@ -15,7 +15,7 @@ export const KEY = "loom-panel.diff";
 const BAR = 28;
 const EDGE = 6;
 
-// id: the open window. dismissed: closed until the cursor moves.
+// id: the open window. dismissed: closed until the user picks a row.
 // quietUntil: until then a close is the panel closing or reopening the window, so it is no dismissal.
 // diff, scroll, title, focus: what the panel shows in it. rev: counts changes, for the window to see.
 export const live = { id: null, dismissed: false, quietUntil: 0, diff: null, scroll: null, title: "", focus: false, rev: 0 };
@@ -37,7 +37,7 @@ export const quiet = () => {
   live.quietUntil = quietUntil(Date.now());
 };
 
-// `dismiss`: the person closed it, so it stays closed until the cursor moves.
+// `dismiss`: the person closed it, so it stays closed until they pick a row.
 export function closeFloat(dismiss = false) {
   const id = live.id;
   live.id = null;

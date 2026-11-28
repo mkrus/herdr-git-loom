@@ -309,7 +309,8 @@ See [ADR-002](docs/decisions.md#adr-002-v1-key-scope).
   Its size and place are kept across restarts.
   It follows the cursor row live.
   `Esc` or its close button hides it.
-  It opens again when the cursor moves.
+  It opens again when you pick a row: a key that moves the cursor, or a click on a row.
+  A space or folder change, a tree reload, or a tree that goes and comes back keeps it hidden.
 
 ### Placement
 
@@ -411,6 +412,8 @@ See [ADR-002](docs/decisions.md#adr-002-v1-key-scope).
 ## Done when
 
 - With "Auto-reload" off, an edit shows only after `R`, also after a restart.
+- In Float mode, a float closed with `Esc` stays hidden after a change of space and back.
+- It shows again after `j` in the tree, or after a click on a row.
 - A second `install.sh` changes no byte of the layout or `keys.json`.
 - With another sidebar tab in front, `cmd-alt-l` shows the panel and gives it the keyboard.
 - An idle repo does not reload in a loop: the panel's own reads cause no watch events that reload it.
