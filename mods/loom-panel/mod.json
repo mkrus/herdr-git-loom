@@ -1,0 +1,13 @@
+{
+  "place": "none",
+  "title": "git loom",
+  "icon": "icon.svg",
+  "palette": [
+    {
+      "title": "Focus the git loom panel",
+      "command": "loom-panel.focus",
+      "words": "keyboard navigate git tree"
+    }
+  ],
+  "focusable": true
+}
