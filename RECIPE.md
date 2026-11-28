@@ -13,7 +13,7 @@ Each rule loses its marker when the code makes it true.
 
 - **Look**: as space-patrol, with theme colors only and no fixed hex.
   The header is 31px, with the title "git loom" and a gear button.
-  Tree rows are 22px.
+  Tree rows are 22px, with 8px between the sections of the tree.
   Secondary info is 11.5px `dim` text.
   The drag handle is 4px.
 - **Panel header**: the title "git loom" and a gear button.
@@ -31,6 +31,7 @@ Each rule loses its marker when the code makes it true.
   Each row shows its short ID, except the upstream row and the context-commit rows, which have none.
   A commit row omits the abbreviated hash.
   Branch groups show a stack line to the group below, as the TUI draws it.
+  The sections are the local changes, the loose commits, each branch group, and the upstream marker with its context commits.
   Graph connector rows are not shown as rows, so the cursor has nothing to skip.
 - **Row marks**:
   a collapsed commit with files shows a dim "(N files)";

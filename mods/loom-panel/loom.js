@@ -100,25 +100,35 @@ const unreadable = (r) => empty("unreadable", `git-loom gave no readable answer 
 // ids for rows, so each row's key comes from the ids git-loom prints.
 export function buildRows(graph) {
   const rows = [];
-  const commit = (c, depth) => rows.push({ type: "commit", key: c.oid, id: c.id, oid: c.oid, hash: c.hash, subject: c.subject, files: c.files ?? [], depth });
+  // The first row of a section has `gap`: space above it, except at the top of the tree.
+  let section = false;
+  const push = (r) => {
+    if (section && rows.length) r.gap = true;
+    section = false;
+    rows.push(r);
+  };
+  const commit = (c, depth) => push({ type: "commit", key: c.oid, id: c.id, oid: c.oid, hash: c.hash, subject: c.subject, files: c.files ?? [], depth });
   const lc = graph.local_changes;
   if (lc) {
-    rows.push({ type: "header", key: lc.id ?? "zz", id: lc.id ?? "zz" });
-    for (const f of lc.files ?? []) rows.push({ type: "file", key: `file:${f.id}`, id: f.id, path: f.path, status: `${f.index}${f.worktree}`, state: f.state });
+    push({ type: "header", key: lc.id ?? "zz", id: lc.id ?? "zz" });
+    for (const f of lc.files ?? []) push({ type: "file", key: `file:${f.id}`, id: f.id, path: f.path, status: `${f.index}${f.worktree}`, state: f.state });
   }
+  section = true;
   for (const c of graph.loose_commits ?? []) commit(c, 0);
   const groups = graph.branches ?? [];
   groups.forEach((g, i) => {
     // The stack line runs from a group to the group it is stacked on, when that one is next.
     const stacked = Boolean(g.stacked_on) && Boolean(groups[i + 1]?.names?.some((n) => n.name === g.stacked_on));
     const from = rows.length;
+    section = true;
     const oids = (g.commits ?? []).map((c) => c.oid);
-    for (const n of g.names ?? []) rows.push({ type: "branch", key: `branch:${n.id}`, id: n.id, name: n.name, remote: n.remote, oids });
+    for (const n of g.names ?? []) push({ type: "branch", key: `branch:${n.id}`, id: n.id, name: n.name, remote: n.remote, oids });
     for (const c of g.commits ?? []) commit(c, 1);
     for (const r of rows.slice(from)) r.stacked = stacked;
   });
   const up = graph.upstream;
-  if (up) rows.push({ type: "upstream", key: "upstream", label: up.label, hash: up.base_hash, subject: up.base_subject, date: up.base_date, ahead: up.commits_ahead ?? 0 });
-  for (const c of graph.context_commits ?? []) rows.push({ type: "context", key: `ctx:${c.hash}`, hash: c.hash, date: c.date, subject: c.subject });
+  section = true;
+  if (up) push({ type: "upstream", key: "upstream", label: up.label, hash: up.base_hash, subject: up.base_subject, date: up.base_date, ahead: up.commits_ahead ?? 0 });
+  for (const c of graph.context_commits ?? []) push({ type: "context", key: `ctx:${c.hash}`, hash: c.hash, date: c.date, subject: c.subject });
   return rows;
 }

@@ -481,6 +481,7 @@ export default class LoomPanel extends View {
     const id = (text) => div().w(26).flex_none().text_size(11.5).text_color(t.dim).truncate().child(text ?? "");
     const hint = (text) => div().flex_none().text_size(11.5).text_color(t.dim).child(text);
     const base = h_flex().id(`row-${r.key}`).h(22).flex_none().items_center().gap(6).px(10).text_size(13)
+      .when(r.gap, (el) => el.mt(8))
       .when(r.key === st.cursor, (el) => el.bg(t.selected))
       .on_click((_e, cx) => {
         this.takeFocus();
