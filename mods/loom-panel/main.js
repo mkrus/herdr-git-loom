@@ -4,6 +4,8 @@ import { View, div, svg } from "gpui-kit";
 import { v_flex, h_flex } from "gpui-base";
 import { panes, focused, terminals, run, theme, nextCommand, checking, home } from "herdr";
 import { follow } from "./folder.js";
+import { load, statusContext } from "./loom.js";
+import { settings } from "./store.js";
 
 const MOD = "loom-panel";
 const icon = (name, size = 12) => svg(`mods/workspace-chrome/${name}.svg`).size(size).flex_none();
@@ -12,12 +14,27 @@ const shortPath = (p) => {
   return p && h !== "/" && (p === h || p.startsWith(`${h}/`)) ? `~${p.slice(h.length)}` : p ?? "";
 };
 
+// A branch's remote state is a shape, never only a color.
+const REMOTE = {
+  synced: { mark: "✓", color: "done", tip: "Pushed and in sync" },
+  different: { mark: "↑", color: "working", tip: "Differs from its remote" },
+  gone: { mark: "✗", color: "blocked", tip: "Its remote branch is gone" },
+};
+const NEVER = { mark: "○", color: "dim", tip: "Never pushed" };
+
 export default class LoomPanel extends View {
   init(_props, cx) {
     this.handle = cx.focus_handle();
     this.back = null; // where Esc and q return: { pane, terminal } from focused()
     this.last = new Map(); // tab id -> the folder it showed
     this.where = follow(this.last);
+    this.result = null; // the last load: { folder, ...loom.js result }
+    this.notice = "";
+    this.n = 1; // commits at and before the base, for this folder
+    this.nFolder = null;
+    this.asked = null; // the key of the last load asked for
+    this.want = null;
+    this.busy = false;
     if (checking()) return;
     cx.spawn(async (cx) => {
       for (;;) {
@@ -49,18 +66,59 @@ export default class LoomPanel extends View {
     else run("pane.go", { direction: "left" });
   }
 
-  onKey(e, cx) {
-    if (e.keystroke === "escape" || e.keystroke === "q") {
-      this.goBack();
-      cx.stop_propagation();
-      cx.notify();
-    }
+  // One load at a time: a request during a load waits, and the last one wins.
+  reload(cx) {
+    const { folder, remote } = this.where;
+    this.want = { folder, remote, all: settings().hidden };
+    if (this.busy) return;
+    this.busy = true;
+    cx.spawn(async (cx) => {
+      try {
+        while (this.want) {
+          const w = this.want;
+          this.want = null;
+          if (w.folder && !w.remote && w.folder !== this.nFolder) {
+            this.n = await statusContext(w.folder);
+            this.nFolder = w.folder;
+          }
+          let res;
+          try {
+            res = await load({ ...w, n: this.n });
+          } catch (err) {
+            res = { kind: "empty", id: "unreadable", text: "The panel could not load the tree", sub: String(err?.message ?? err) };
+          }
+          const now = this.where;
+          if (w.folder === now.folder && w.remote === now.remote) this.result = { ...res, folder: w.folder };
+          cx.notify();
+        }
+      } finally {
+        this.busy = false;
+      }
+    });
   }
 
-  render(_cx) {
+  onKey(e, cx) {
+    const k = e.keystroke;
+    this.notice = "";
+    if (k === "escape" || k === "q") this.goBack();
+    else if (k === "r" || k === "shift-r" || k === "f5") this.reload(cx);
+    else return;
+    cx.stop_propagation();
+    cx.notify();
+  }
+
+  render(cx) {
     const t = theme();
     this.where = follow(this.last);
     const { folder, remote } = this.where;
+    const key = `${folder}|${remote}|${settings().hidden}`;
+    // render is the one place that sees a folder change, since Herdr calls it on each live change.
+    if (key !== this.asked && !checking()) {
+      this.asked = key;
+      this.reload(cx);
+    }
+    const res = this.result?.folder === folder ? this.result : null;
+    const shown = res?.kind === "tree" ? res.top : folder;
     return v_flex().id("loom").track_focus(this.handle).on_key_down((e, cx) => this.onKey(e, cx))
       .size_full().min_h(0).bg(t.chrome).text_size(13).text_color(t.foreground)
       .child(h_flex().h(31).pl(16).pr(10).flex_none().items_center().justify_between().text_size(11.5).text_color(t.dim)
@@ -69,7 +127,50 @@ export default class LoomPanel extends View {
           .child(div().tooltip("Auto-reload").child("⟳"))
           .child(div().id("loom-gear").size(26).flex_none().flex().items_center().justify_center().rounded(6)
             .hover((s) => s.bg(t.hover).text_color(t.foreground)).tooltip("Settings").child(icon("settings", 14)))))
-      .child(div().px(16).pb(6).flex_none().text_size(11.5).text_color(t.dim).truncate()
-        .child(remote ? "Not supported on remote spaces" : shortPath(folder) || "No folder"));
+      .child(h_flex().px(16).pb(6).gap(8).flex_none().text_size(11.5).text_color(t.dim)
+        .child(div().min_w(0).truncate().child(remote ? "" : shortPath(shown)))
+        .when(res?.kind === "tree" && res.graph.integration_branch, (el) => el.child(div().flex_none().child(res.graph.integration_branch))))
+      .child(this.body(t, res))
+      .child(div().id("loom-notice").h(22).px(16).flex_none().flex().items_center().text_size(11.5).text_color(t.dim).truncate().child(this.notice));
+  }
+
+  body(t, res) {
+    if (!res) return div().flex_1().px(16).text_size(12).text_color(t.dim).child(checking() ? "" : "Loading...");
+    if (res.kind === "empty") return this.emptyState(t, res);
+    return v_flex().id("tree").flex_1().min_h(0).overflow_y_scrollbar().pb(6).children(res.rows.map((r) => this.row(t, r)));
+  }
+
+  emptyState(t, res) {
+    return v_flex().id("loom-empty").flex_1().min_h(0).px(16).pt(8).gap(8).text_size(12).text_color(t.muted)
+      .child(div().flex().gap(6).when(res.warn, (el) => el.child(div().text_color(t.working).child("⚠"))).child(v_flex().flex_1().min_w(0).children(res.text.split("\n").map((l) => div().child(l)))))
+      .when(res.code, (el) => el.child(div().px(8).py(4).rounded(4).bg(t.raised).text_color(t.foreground).child(res.code)))
+      .when(res.sub, (el) => el.child(div().text_size(11.5).text_color(t.dim).child(res.sub)));
+  }
+
+  row(t, r) {
+    const id = (text) => div().w(26).flex_none().text_size(11.5).text_color(t.dim).truncate().child(text ?? "");
+    const base = h_flex().id(`row-${r.key}`).h(22).flex_none().items_center().gap(6).px(10).text_size(13)
+      .child(div().w(8).flex_none().text_color(t.dim).child(r.stacked ? "│" : ""));
+    if (r.type === "header") return base.child(id(r.id)).child(div().text_color(t.muted).child("local changes"));
+    if (r.type === "file") {
+      const color = r.state === "conflicted" ? t.blocked : r.state === "untracked" ? t.dim : t.foreground;
+      return base.pl(22).child(id(r.id)).child(div().w(20).flex_none().text_size(11.5).text_color(color).child(r.status))
+        .child(div().flex_1().min_w(0).truncate().text_color(color).child(r.path));
+    }
+    if (r.type === "branch") {
+      const m = r.remote ? REMOTE[r.remote] ?? NEVER : NEVER;
+      return base.child(id(r.id)).child(div().min_w(0).truncate().font_semibold().child(r.name))
+        .child(div().flex_none().text_size(11.5).text_color(t[m.color]).tooltip(m.tip).child(m.mark));
+    }
+    if (r.type === "commit") {
+      return base.pl(r.depth ? 22 : 10).child(id(r.id)).child(div().flex_1().min_w(0).truncate().child(r.subject))
+        .when(r.files.length > 0, (el) => el.child(div().flex_none().text_size(11.5).text_color(t.dim).child(`(${r.files.length} ${r.files.length === 1 ? "file" : "files"})`)));
+    }
+    if (r.type === "upstream") {
+      return base.child(div().flex_none().text_color(t.dim).child("●")).child(div().min_w(0).truncate().child(r.label))
+        .child(div().flex_1().min_w(0).truncate().text_size(11.5).text_color(t.dim).child(`${r.hash} ${r.subject}`))
+        .when(r.ahead > 0, (el) => el.child(div().flex_none().text_size(11.5).text_color(t.working).child(`+${r.ahead} new`)));
+    }
+    return base.text_color(t.dim).child(div().flex_none().child("·")).child(div().flex_1().min_w(0).truncate().text_size(11.5).child(`${r.hash} ${r.date} ${r.subject}`));
   }
 }
