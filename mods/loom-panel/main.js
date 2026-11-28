@@ -2,7 +2,7 @@
 
 import { View, div, svg } from "gpui-kit";
 import { v_flex, h_flex, ScrollHandle, VirtualListScrollHandle } from "gpui-base";
-import { panes, focused, terminals, run, theme, nextCommand, checking, home, props, window, openOverlay, closeOverlay } from "herdr";
+import { spaces, panes, focused, terminals, run, theme, nextCommand, checking, home, props, window, openOverlay, closeOverlay } from "herdr";
 import { follow } from "./folder.js";
 import { load, statusContext } from "./loom.js";
 import { fetchDiff, scrollStep, tabWidth, view } from "./diff.js";
@@ -12,6 +12,7 @@ import { settings, saveSettings } from "./store.js";
 import { Watcher, TICK_MS, tickDue, seeWindow, loadSeen, changed, loadFailed } from "./watch.js";
 import { MOD, live, publish, openFloat, closeFloat, initFloat, closedFloat, floatView } from "./float.js";
 import { settingsView } from "./settings.js";
+import { openTui } from "./tui.js";
 import * as tree from "./tree.js";
 
 const icon = (name, size = 12) => svg(`mods/workspace-chrome/${name}.svg`).size(size).flex_none();
@@ -34,7 +35,7 @@ const HELP = [
   ["Select", [["Space", "Mark the row and move down"], ["Esc", "Clear the marks"]]],
   ["Diff", [["Tab", "Switch the arrow keys between tree and diff"], ["↑ k ↓ j", "Scroll the diff, when it has the keys"], ["PgUp PgDn", "Scroll the diff a page"]]],
   ["Tree", [["R F5", "Reload the tree"], ["A", "Turn auto-reload on or off"], ["+ =", "Show one more context commit"], ["-", "Show one fewer context commit"]]],
-  ["Panel", [["?", "Show or hide this help"], ["q", "Give the keyboard back"], ["Esc", "Close the diff window, else clear the marks, else give the keyboard back"]]],
+  ["Panel", [["O", "Open git loom in a tab, for actions"], ["?", "Show or hide this help"], ["q", "Give the keyboard back"], ["Esc", "Close the diff window, else clear the marks, else give the keyboard back"]]],
 ];
 
 export default class LoomPanel extends View {
@@ -58,6 +59,7 @@ export default class LoomPanel extends View {
     this.dkey = null; // the row key the diff was asked for
     this.cursorKey = null; // the cursor row last drawn, to see a cursor move
     this.opening = false; // the float is being opened
+    this.tuiBusy = false; // the TUI tab is being opened
     this.dwant = null;
     this.dbusy = false;
     this.dgen = 0;
@@ -85,7 +87,7 @@ export default class LoomPanel extends View {
     this.drawnAt = Date.now(); // when render last ran
     this.checkedAt = 0; // when the fallback last compared
     this.synced = undefined; // the folder the watch was set for
-    this.acx = cx; // the init cx, as the timer and the Watcher use
+    this.acx = cx; // the init cx, which the Watcher also uses
     this.watch = new Watcher({ cx, reload: () => this.reload(cx), enabled: () => this.auto && window()?.visible !== false });
     if (checking()) return;
     cx.timer.every(TICK_MS, () => this.tick());
@@ -95,6 +97,7 @@ export default class LoomPanel extends View {
         try {
           if (c === "focus") this.takeFocus();
           else if (c === "settings") this.openSettings();
+          else if (c === "openTui") await this.openTui();
         } catch (err) {
           console.log(`loom-panel: ${c} failed: ${err}`);
         }
@@ -105,6 +108,36 @@ export default class LoomPanel extends View {
 
   openSettings() {
     openOverlay({ mod: MOD, kind: "dialog", width: 420, props: { settings: true } });
+  }
+
+  async openTui() {
+    if (this.tuiBusy) return;
+    this.tuiBusy = true;
+    try {
+      const space = this.where.space?.id;
+      const tab = await openTui(this.where);
+      if (tab) this.acx.spawn(async (cx) => {
+        try {
+          await this.showTab(cx, space, tab);
+        } catch (err) {
+          console.log(`loom-panel: openTui failed: ${err}`);
+        }
+      });
+    } catch (err) {
+      console.log(`loom-panel: openTui failed: ${err}`);
+    } finally {
+      this.tuiBusy = false;
+    }
+  }
+
+  // Herdr makes the tab a moment after `hc run`: wait for it, then show and name it.
+  async showTab(cx, space, tab) {
+    const listed = () => spaces().some((s) => s.tabs.some((t) => t.id === tab));
+    for (let i = 0; i < 20 && !listed(); i++) await cx.sleep(100);
+    if (!listed()) return;
+    run("space.select", { id: space });
+    run("tab.select", { id: tab });
+    run("tab.rename", { id: tab, name: "git loom" });
   }
 
   async close() {
@@ -292,6 +325,7 @@ export default class LoomPanel extends View {
       this.auto = !this.auto;
       if (this.auto) this.tick(true);
     }
+    else if (k === "shift-o" || e.key_char === "O") this.openTui();
     else if (k === "?" || k === "shift-/" || e.key_char === "?") openOverlay({ mod: MOD, kind: "dialog", width: 480, props: { help: true } });
     else if (k === "+" || k === "=" || k === "shift-=" || e.key_char === "+" || k === "-") this.context(k === "-" ? -1 : 1, cx);
     else if (!rows) return;
@@ -434,7 +468,9 @@ export default class LoomPanel extends View {
     return v_flex().id("loom-empty").flex_1().min_h(0).px(16).pt(8).gap(8).text_size(12).text_color(t.muted)
       .child(div().flex().gap(6).when(res.warn, (el) => el.child(div().text_color(t.working).child("⚠"))).child(v_flex().flex_1().min_w(0).children(res.text.split("\n").map((l) => div().child(l)))))
       .when(res.code, (el) => el.child(div().px(8).py(4).rounded(4).bg(t.raised).text_color(t.foreground).child(res.code)))
-      .when(res.sub, (el) => el.child(div().text_size(11.5).text_color(t.dim).child(res.sub)));
+      .when(res.sub, (el) => el.child(div().text_size(11.5).text_color(t.dim).child(res.sub)))
+      .when(res.id === "paused-loom", (el) => el.child(div().id("loom-open-tui").self_start().px(10).py(4).rounded(4).bg(t.raised).text_color(t.foreground).cursor_pointer()
+        .hover((s) => s.bg(t.hover)).on_click(() => this.openTui()).child("Open git loom")));
   }
 
   row(t, r, files) {

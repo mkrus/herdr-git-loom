@@ -12,6 +12,11 @@
       "title": "Open the git loom settings",
       "command": "loom-panel.settings",
       "words": "diff view float bottom hidden branches"
+    },
+    {
+      "title": "Open git loom TUI",
+      "command": "loom-panel.openTui",
+      "words": "tab actions commit rebase"
     }
   ],
   "focusable": true
