@@ -1,0 +1,68 @@
+// The settings and float rules, in plain code so a harness can run them.
+
+export const DEFAULTS = { diff: "bottom", split: 0.5, float: { w: 0.6, h: 0.7 }, hidden: false };
+export const SPLIT_MIN = 0.15;
+export const SPLIT_MAX = 0.85;
+export const FLOAT_MIN = 240;
+
+const isNum = (v) => typeof v === "number" && Number.isFinite(v);
+// A float side is a share of the window (above 0, up to 1), or pixels (at least FLOAT_MIN).
+const side = (v, d) => (isNum(v) && ((v > 0 && v <= 1) || v >= FLOAT_MIN) ? v : d);
+
+// Kept settings from whatever was saved: a wrong or missing value falls back to its default.
+export function normalize(raw) {
+  const r = raw && typeof raw === "object" ? raw : {};
+  const f = r.float && typeof r.float === "object" ? r.float : {};
+  return {
+    diff: r.diff === "float" ? "float" : "bottom",
+    split: isNum(r.split) ? Math.min(SPLIT_MAX, Math.max(SPLIT_MIN, r.split)) : DEFAULTS.split,
+    float: { w: side(f.w, DEFAULTS.float.w), h: side(f.h, DEFAULTS.float.h) },
+    hidden: r.hidden === true,
+  };
+}
+
+// What Esc does: one step per press.
+export const escapeStep = ({ floatOpen, marks }) => (floatOpen ? "float" : marks > 0 ? "marks" : "back");
+
+// What the panel does about the float window: "open", "close" or "none".
+// A dismissed float stays closed until the cursor moves.
+// With no row (no tree) an open window closes, and it opens again when a row returns.
+export function floatAction({ diff, open, dismissed, haveRow }) {
+  if (diff !== "float" || !haveRow) return open ? "close" : "none";
+  return !open && !dismissed ? "open" : "none";
+}
+
+// Where an edge strip of `edge` px lies in a window of w by h, as its top left corner.
+// `edges` has the sides it sits on: { left, right, top, bottom }.
+export function stripOffset(edges, w, h, edge) {
+  return {
+    x: edges.right ? w - edge : edges.left ? 0 : edge,
+    y: edges.bottom ? h - edge : edges.top ? 0 : edge,
+  };
+}
+
+// A close by the panel (a reopen, a close for no tree) is quiet for a second, so it is no dismissal.
+// A deadline needs no timer, and a reopen that never starts stops hiding real closes when it passes.
+export const QUIET_MS = 1000;
+export const quietUntil = (now) => now + QUIET_MS;
+export const isQuiet = (until, now) => now < until;
+
+// The size to open the float with, in pixels, after a drag of its edges.
+// `edges` has the sides dragged: { left, right, top, bottom } as -1, 0 or 1; `dx`, `dy` are the pointer's move.
+export function resized({ w, h, dx, dy, edges }) {
+  const grow = (size, delta, lo, hi) => Math.max(FLOAT_MIN, size + (hi ? delta : 0) - (lo ? delta : 0));
+  return { w: grow(w, dx, edges.left, edges.right), h: grow(h, dy, edges.top, edges.bottom) };
+}
+
+// The title of the float: what the cursor row is.
+export function rowTitle(row) {
+  if (!row) return "";
+  switch (row.type) {
+    case "header": return "local changes";
+    case "branch": return row.name;
+    case "commit": return `${row.id ?? ""} ${row.subject ?? ""}`.trim();
+    case "context": return `${row.hash ?? ""} ${row.subject ?? ""}`.trim();
+    case "upstream": return row.label ?? "";
+    default: return row.path ?? "";
+  }
+}

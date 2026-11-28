@@ -7,6 +7,11 @@
       "title": "Focus the git loom panel",
       "command": "loom-panel.focus",
       "words": "keyboard navigate git tree"
+    },
+    {
+      "title": "Open the git loom settings",
+      "command": "loom-panel.settings",
+      "words": "diff view float bottom hidden branches"
     }
   ],
   "focusable": true

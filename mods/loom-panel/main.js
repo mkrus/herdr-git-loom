@@ -1,15 +1,18 @@
 // The git loom panel: the git-loom status tree of the repo in the active tab.
 
 import { View, div, svg } from "gpui-kit";
-import { v_flex, h_flex, ScrollHandle, VirtualListScrollHandle, Scrollbar, v_virtual_list } from "gpui-base";
-import { panes, focused, terminals, run, theme, nextCommand, checking, home, props, openOverlay, closeOverlay, settings as appSettings } from "herdr";
+import { v_flex, h_flex, ScrollHandle, VirtualListScrollHandle } from "gpui-base";
+import { panes, focused, terminals, run, theme, nextCommand, checking, home, props, openOverlay, closeOverlay } from "herdr";
 import { follow } from "./folder.js";
 import { load, statusContext } from "./loom.js";
 import { fetchDiff, scrollStep, tabWidth, view } from "./diff.js";
+import { diffPane, DIFF_ROW } from "./diffpane.js";
+import { escapeStep, floatAction, rowTitle, SPLIT_MIN, SPLIT_MAX } from "./rules.js";
 import { settings, saveSettings } from "./store.js";
+import { MOD, live, publish, openFloat, closeFloat, initFloat, closedFloat, floatView } from "./float.js";
+import { settingsView } from "./settings.js";
 import * as tree from "./tree.js";
 
-const MOD = "loom-panel";
 const icon = (name, size = 12) => svg(`mods/workspace-chrome/${name}.svg`).size(size).flex_none();
 const shortPath = (p) => {
   const h = home();
@@ -24,26 +27,22 @@ const REMOTE = {
 };
 const NEVER = { mark: "○", color: "dim", tip: "Never pushed" };
 
-const DIFF_SIZE = 12;
-const DIFF_ROW = Math.ceil(DIFF_SIZE * 1.8);
-const DIFF_CHAR = DIFF_SIZE * 0.64;
-const SPLIT_MIN = 0.15;
-const SPLIT_MAX = 0.85;
-
 const HELP = [
   ["Move", [["↑ k", "Cursor up"], ["↓ j", "Cursor down"]]],
   ["Open and close", [["→ l", "Open the row"], ["← h", "Close the row, or go to the parent of a file"], ["Enter", "Open or close the row"]]],
   ["Select", [["Space", "Mark the row and move down"], ["Esc", "Clear the marks"]]],
   ["Diff", [["Tab", "Switch the arrow keys between tree and diff"], ["↑ k ↓ j", "Scroll the diff, when it has the keys"], ["PgUp PgDn", "Scroll the diff a page"]]],
   ["Tree", [["R F5", "Reload the tree"], ["+ =", "Show one more context commit"], ["-", "Show one fewer context commit"]]],
-  ["Panel", [["?", "Show or hide this help"], ["q", "Give the keyboard back"], ["Esc", "Give the keyboard back, when no row is marked"]]],
+  ["Panel", [["?", "Show or hide this help"], ["q", "Give the keyboard back"], ["Esc", "Close the diff window, else clear the marks, else give the keyboard back"]]],
 ];
 
 export default class LoomPanel extends View {
   init(_props, cx) {
-    this.overlay = (props() ?? {}).overlay;
-    if ((props() ?? {}).help) {
-      this.role = "help";
+    const p = props() ?? {};
+    this.overlay = p.overlay;
+    if (p.diff) return initFloat(this, cx, checking());
+    if (p.help || p.settings) {
+      this.role = p.help ? "help" : "settings";
       this.handle = cx.focus_handle();
       if (checking()) return;
       this.handle.focus();
@@ -56,6 +55,8 @@ export default class LoomPanel extends View {
     this.dcache = new Map(); // row key -> { lines, longest }, until the tree reloads
     this.diff = null; // what the diff pane shows: { key, lines, longest }
     this.dkey = null; // the row key the diff was asked for
+    this.cursorKey = null; // the cursor row last drawn, to see a cursor move
+    this.opening = false; // the float is being opened
     this.dwant = null;
     this.dbusy = false;
     this.dgen = 0;
@@ -81,12 +82,22 @@ export default class LoomPanel extends View {
         const c = String(await nextCommand()).split(".").pop();
         try {
           if (c === "focus") this.takeFocus();
+          else if (c === "settings") this.openSettings();
         } catch (err) {
           console.log(`loom-panel: ${c} failed: ${err}`);
         }
         cx.notify();
       }
     });
+  }
+
+  openSettings() {
+    openOverlay({ mod: MOD, kind: "dialog", width: 420, props: { settings: true } });
+  }
+
+  async close() {
+    if (this.role === "diff") closedFloat(this);
+    else if (!this.role && !checking()) closeFloat();
   }
 
   takeFocus() {
@@ -225,8 +236,11 @@ export default class LoomPanel extends View {
     const st = this.tree;
     let reveal = false;
     this.notice = "";
-    if (k === "escape" && st.marks.size) tree.clearMarks(st);
-    else if (k === "escape" || k === "q") this.goBack();
+    const esc = k === "escape" ? escapeStep({ floatOpen: live.id != null, marks: st.marks.size }) : null;
+    if (esc === "float") {
+      closeFloat(true);
+    } else if (esc === "marks") tree.clearMarks(st);
+    else if (esc === "back" || k === "q") this.goBack();
     else if (k === "r" || k === "shift-r" || k === "f5") this.reload(cx);
     else if (k === "?" || k === "shift-/" || e.key_char === "?") openOverlay({ mod: MOD, kind: "dialog", width: 480, props: { help: true } });
     else if (k === "+" || k === "=" || k === "shift-=" || e.key_char === "+" || k === "-") this.context(k === "-" ? -1 : 1, cx);
@@ -264,6 +278,8 @@ export default class LoomPanel extends View {
   render(cx) {
     const t = theme();
     if (this.role === "help") return this.helpView(t);
+    if (this.role === "settings") return settingsView(t, this);
+    if (this.role === "diff") return floatView(t, this);
     this.where = follow(this.last);
     const { folder, remote } = this.where;
     const key = `${folder}|${remote}|${settings().hidden}`;
@@ -280,8 +296,9 @@ export default class LoomPanel extends View {
         .child("git loom")
         .child(h_flex().items_center().gap(4)
           .child(div().tooltip("Auto-reload").child("⟳"))
-          .child(div().id("loom-gear").size(26).flex_none().flex().items_center().justify_center().rounded(6)
-            .hover((s) => s.bg(t.hover).text_color(t.foreground)).tooltip("Settings").child(icon("settings", 14)))))
+          .child(div().id("loom-gear").size(26).flex_none().flex().items_center().justify_center().rounded(6).cursor_pointer()
+            .hover((s) => s.bg(t.hover).text_color(t.foreground)).tooltip("Settings").on_click(() => this.openSettings())
+            .child(icon("settings", 14)))))
       .child(h_flex().px(16).pb(6).gap(8).flex_none().text_size(11.5).text_color(t.dim)
         .child(div().min_w(0).truncate().child(remote ? "" : shortPath(shown)))
         .when(res?.kind === "tree" && res.graph.integration_branch, (el) => el.child(div().flex_none().child(res.graph.integration_branch))))
@@ -293,8 +310,14 @@ export default class LoomPanel extends View {
   main(t, res, cx) {
     const vis = res?.kind === "tree" ? tree.settle(res.rows, this.tree) : [];
     const body = this.body(t, res, vis);
-    if (res?.kind !== "tree") return body;
-    this.syncDiff(vis[this.tree.at], cx);
+    if (res?.kind !== "tree") {
+      this.syncFloat(null, cx);
+      return body;
+    }
+    const row = vis[this.tree.at];
+    this.syncDiff(row, cx);
+    this.syncFloat(row, cx);
+    if (settings().diff === "float") return body;
     const split = Math.min(SPLIT_MAX, Math.max(SPLIT_MIN, this.dragging ? this.split : settings().split));
     const grow = (f) => div().flex().flex_col().flex_basis(0).flex_grow(f).min_h(0);
     return v_flex().id("loom-split").flex_1().min_h(0)
@@ -314,7 +337,29 @@ export default class LoomPanel extends View {
           cx.stop_propagation();
           cx.notify();
         }))
-      .child(grow(1 - split).child(this.diffPane(t)));
+      .child(grow(1 - split).child(diffPane(t, this.diff, this.dscroll, checking() ? "" : "Loading...")));
+  }
+
+  // Hands the diff to the float window, and opens or closes the window.
+  // A cursor move shows a dismissed window again.
+  syncFloat(row, cx) {
+    const key = row?.key ?? null;
+    if (key !== this.cursorKey) {
+      this.cursorKey = key;
+      live.dismissed = false;
+    }
+    const title = rowTitle(row);
+    if (live.diff !== this.diff || live.title !== title || live.focus !== this.diffFocus || live.scroll !== this.dscroll) {
+      publish({ diff: this.diff, title, focus: this.diffFocus, scroll: this.dscroll });
+    }
+    const act = floatAction({ diff: settings().diff, open: live.id != null || this.opening, dismissed: live.dismissed, haveRow: Boolean(row) });
+    if (act === "open") {
+      this.opening = true;
+      cx.timer.after(0, () => {
+        this.opening = false;
+        if (live.id == null) openFloat();
+      });
+    } else if (act === "close") cx.timer.after(0, () => closeFloat());
   }
 
   endDrag(cx) {
@@ -323,23 +368,6 @@ export default class LoomPanel extends View {
     this.split = Math.min(SPLIT_MAX, Math.max(SPLIT_MIN, this.split));
     saveSettings({ split: this.split });
     cx.notify();
-  }
-
-  diffPane(t) {
-    const d = this.diff;
-    if (!d) return div().flex_1().px(10).pt(6).text_size(12).text_color(t.dim).child(checking() ? "" : "Loading...");
-    const color = { add: t.ansi2, del: t.ansi1, hunk: t.ansi6, head: t.muted, note: t.dim, ctx: t.foreground, meta: t.foreground };
-    const line = (l) => div().w_full().h(DIFF_ROW).flex_none().flex().items_center().px(10).whitespace_nowrap().text_color(color[l.kind])
-      .when(l.kind === "add", (el) => el.bg(`${t.ansi2}18`)).when(l.kind === "del", (el) => el.bg(`${t.ansi1}18`))
-      .when(l.kind === "head", (el) => el.font_semibold())
-      .child(l.text);
-    const width = Math.max(300, d.longest * DIFF_CHAR + 24);
-    return div().id("loom-diff-pane").flex_1().min_h(0).size_full().relative().font_family(appSettings().font_family ?? "JetBrains Mono").text_size(DIFF_SIZE)
-      .child(div().id(`loom-diff-x-${d.key}`).size_full().overflow_x_scrollbar()
-        .child(div().w_full().min_w(width).h_full()
-          .child(v_virtual_list("loom-diff", d.lines.length, DIFF_ROW, (i) => String(i), (range) => d.lines.slice(range.start, range.end).map(line))
-            .track_scroll(this.dscroll).size_full())))
-      .child(Scrollbar.vertical("loom-diff").viewport_from_layout().absolute().inset_0());
   }
 
   body(t, res, vis) {

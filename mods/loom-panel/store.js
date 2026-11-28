@@ -2,9 +2,10 @@
 // { diff: "bottom" | "float", split, float: { w, h }, hidden }
 
 import { shared, setShared } from "herdr";
+import { normalize } from "./rules.js";
 
 export const SETTINGS = "loom-panel.settings";
-export const DEFAULTS = { diff: "bottom", split: 0.5, float: { w: 0.6, h: 0.7 }, hidden: false };
+export { DEFAULTS } from "./rules.js";
 
-export const settings = () => ({ ...DEFAULTS, ...(shared(SETTINGS) ?? {}) });
+export const settings = () => normalize(shared(SETTINGS));
 export const saveSettings = (change) => setShared(SETTINGS, { ...settings(), ...change });
