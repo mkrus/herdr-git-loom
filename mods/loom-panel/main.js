@@ -1,11 +1,12 @@
 // The git loom panel: the git-loom status tree of the repo in the active tab.
 
 import { View, div, svg } from "gpui-kit";
-import { v_flex, h_flex, ScrollHandle } from "gpui-base";
-import { panes, focused, terminals, run, theme, nextCommand, checking, home, props, openOverlay, closeOverlay } from "herdr";
+import { v_flex, h_flex, ScrollHandle, VirtualListScrollHandle, Scrollbar, v_virtual_list } from "gpui-base";
+import { panes, focused, terminals, run, theme, nextCommand, checking, home, props, openOverlay, closeOverlay, settings as appSettings } from "herdr";
 import { follow } from "./folder.js";
 import { load, statusContext } from "./loom.js";
-import { settings } from "./store.js";
+import { fetchDiff, scrollStep, tabWidth, view } from "./diff.js";
+import { settings, saveSettings } from "./store.js";
 import * as tree from "./tree.js";
 
 const MOD = "loom-panel";
@@ -23,10 +24,17 @@ const REMOTE = {
 };
 const NEVER = { mark: "○", color: "dim", tip: "Never pushed" };
 
+const DIFF_SIZE = 12;
+const DIFF_ROW = Math.ceil(DIFF_SIZE * 1.8);
+const DIFF_CHAR = DIFF_SIZE * 0.64;
+const SPLIT_MIN = 0.15;
+const SPLIT_MAX = 0.85;
+
 const HELP = [
   ["Move", [["↑ k", "Cursor up"], ["↓ j", "Cursor down"]]],
   ["Open and close", [["→ l", "Open the row"], ["← h", "Close the row, or go to the parent of a file"], ["Enter", "Open or close the row"]]],
   ["Select", [["Space", "Mark the row and move down"], ["Esc", "Clear the marks"]]],
+  ["Diff", [["Tab", "Switch the arrow keys between tree and diff"], ["↑ k ↓ j", "Scroll the diff, when it has the keys"], ["PgUp PgDn", "Scroll the diff a page"]]],
   ["Tree", [["R F5", "Reload the tree"], ["+ =", "Show one more context commit"], ["-", "Show one fewer context commit"]]],
   ["Panel", [["?", "Show or hide this help"], ["q", "Give the keyboard back"], ["Esc", "Give the keyboard back, when no row is marked"]]],
 ];
@@ -44,6 +52,18 @@ export default class LoomPanel extends View {
     }
     this.handle = cx.focus_handle();
     this.scroll = ScrollHandle.new();
+    this.dscroll = VirtualListScrollHandle.new();
+    this.dcache = new Map(); // row key -> { lines, longest }, until the tree reloads
+    this.diff = null; // what the diff pane shows: { key, lines, longest }
+    this.dkey = null; // the row key the diff was asked for
+    this.dwant = null;
+    this.dbusy = false;
+    this.dgen = 0;
+    this.dpend = null; // the top line last asked for, until the layout shows it
+    this.diffFocus = false; // true when the arrow keys scroll the diff
+    this.dragging = false;
+    this.split = settings().split;
+    this.tabW = 4;
     this.tree = tree.newTree();
     this.back = null; // where Esc and q return: { pane, terminal } from focused()
     this.last = new Map(); // tab id -> the folder it showed
@@ -101,6 +121,7 @@ export default class LoomPanel extends View {
             this.n = await statusContext(w.folder);
             this.nFolder = w.folder;
           }
+          if (w.folder && !w.remote) this.tabW = await tabWidth(w.folder);
           let res;
           try {
             res = await load({ ...w, n: this.n });
@@ -109,8 +130,13 @@ export default class LoomPanel extends View {
           }
           const now = this.where;
           if (w.folder === now.folder && w.remote === now.remote) {
-            if (this.result?.folder !== w.folder) this.tree = tree.newTree();
-            else tree.clearMarks(this.tree);
+            if (this.result?.folder !== w.folder) {
+              this.tree = tree.newTree();
+              this.diff = null;
+            } else tree.clearMarks(this.tree);
+            this.dcache.clear();
+            this.dgen++;
+            this.dkey = null;
             this.result = { ...res, folder: w.folder };
           }
           cx.notify();
@@ -119,6 +145,72 @@ export default class LoomPanel extends View {
         this.busy = false;
       }
     });
+  }
+
+  // Shows the diff of the cursor row. A cached one shows at once; else the last request wins.
+  syncDiff(row, cx) {
+    const key = row?.key ?? null;
+    if (key === this.dkey) return;
+    this.dkey = key;
+    if (!row) {
+      this.diff = null;
+      return;
+    }
+    const hit = this.dcache.get(key);
+    if (hit) this.showDiff(key, hit);
+    else {
+      if (this.diff?.key !== key) this.diff = null;
+      this.fetchRow(row, cx);
+    }
+  }
+
+  showDiff(key, d) {
+    if (this.diff?.key !== key) {
+      this.dscroll.scroll_to_item(0);
+      this.dpend = { top: 0, from: this.dscroll.offset().y };
+    }
+    this.diff = { key, ...d };
+  }
+
+  fetchRow(row, cx) {
+    this.dwant = row;
+    if (this.dbusy) return;
+    this.dbusy = true;
+    cx.spawn(async (cx) => {
+      try {
+        while (this.dwant) {
+          const r = this.dwant;
+          this.dwant = null;
+          const folder = this.result?.folder;
+          const gen = this.dgen;
+          const lines = view(await fetchDiff(r, folder), this.tabW);
+          const d = { lines, longest: lines.reduce((m, l) => Math.max(m, l.text.length), 0) };
+          if (gen !== this.dgen) continue;
+          this.dcache.set(r.key, d);
+          if (!this.dwant && r.key === this.dkey) {
+            this.showDiff(r.key, d);
+            cx.notify();
+          }
+        }
+      } finally {
+        this.dbusy = false;
+      }
+    });
+  }
+
+  // Scrolls the diff by lines, or by pages when `page` is set.
+  scrollDiff(dir, page, cx) {
+    const h = this.dscroll;
+    const d = this.diff;
+    if (!d) return;
+    // offset() is the last layout's, so until it changes the top is the one asked for last.
+    const y = h.offset().y;
+    const top = this.dpend && this.dpend.from === y ? this.dpend.top : Math.round(y / DIFF_ROW);
+    const shown = Math.floor(h.viewport_size().height / DIFF_ROW);
+    const step = scrollStep({ top, dir, page, shown, len: d.lines.length });
+    this.dpend = { top: step.top, from: y };
+    h.scroll_to_item(step.to);
+    cx.notify();
   }
 
   // The panel's own rows, when it shows a tree.
@@ -139,6 +231,9 @@ export default class LoomPanel extends View {
     else if (k === "?" || k === "shift-/" || e.key_char === "?") openOverlay({ mod: MOD, kind: "dialog", width: 480, props: { help: true } });
     else if (k === "+" || k === "=" || k === "shift-=" || e.key_char === "+" || k === "-") this.context(k === "-" ? -1 : 1, cx);
     else if (!rows) return;
+    else if (k === "tab") this.diffFocus = !this.diffFocus;
+    else if (k === "pageup" || k === "pagedown") this.scrollDiff(k === "pageup" ? -1 : 1, true, cx);
+    else if (this.diffFocus && (k === "up" || k === "k" || k === "down" || k === "j")) this.scrollDiff(k === "up" || k === "k" ? -1 : 1, false, cx);
     else if (k === "up" || k === "k" || k === "down" || k === "j") {
       tree.move(rows, st, k === "up" || k === "k" ? -1 : 1);
       reveal = true;
@@ -190,8 +285,61 @@ export default class LoomPanel extends View {
       .child(h_flex().px(16).pb(6).gap(8).flex_none().text_size(11.5).text_color(t.dim)
         .child(div().min_w(0).truncate().child(remote ? "" : shortPath(shown)))
         .when(res?.kind === "tree" && res.graph.integration_branch, (el) => el.child(div().flex_none().child(res.graph.integration_branch))))
-      .child(this.body(t, res, res?.kind === "tree" ? tree.settle(res.rows, this.tree) : []))
+      .child(this.main(t, res, cx))
       .child(div().id("loom-notice").h(22).px(16).flex_none().flex().items_center().text_size(11.5).text_color(t.dim).truncate().child(this.notice));
+  }
+
+  // The tree, and under it the diff of the cursor row with a drag handle between them.
+  main(t, res, cx) {
+    const vis = res?.kind === "tree" ? tree.settle(res.rows, this.tree) : [];
+    const body = this.body(t, res, vis);
+    if (res?.kind !== "tree") return body;
+    this.syncDiff(vis[this.tree.at], cx);
+    const split = Math.min(SPLIT_MAX, Math.max(SPLIT_MIN, this.dragging ? this.split : settings().split));
+    const grow = (f) => div().flex().flex_col().flex_basis(0).flex_grow(f).min_h(0);
+    return v_flex().id("loom-split").flex_1().min_h(0)
+      .when(this.dragging, (el) => el
+        .on_window_mouse_move((e, cx) => {
+          if (!e.pressed_button) return this.endDrag(cx);
+          this.split = e.local_position.y / e.bounds.height;
+          cx.notify();
+        })
+        .on_window_mouse_up("left", (_e, cx) => this.endDrag(cx)))
+      .child(grow(split).child(body))
+      .child(div().id("loom-handle").h(4).w_full().flex_none().cursor_row_resize().bg(this.diffFocus ? t.accent : t.border)
+        .hover((s) => s.bg(t.accent))
+        .on_mouse_down("left", (_e, cx) => {
+          this.split = split;
+          this.dragging = true;
+          cx.stop_propagation();
+          cx.notify();
+        }))
+      .child(grow(1 - split).child(this.diffPane(t)));
+  }
+
+  endDrag(cx) {
+    if (!this.dragging) return;
+    this.dragging = false;
+    this.split = Math.min(SPLIT_MAX, Math.max(SPLIT_MIN, this.split));
+    saveSettings({ split: this.split });
+    cx.notify();
+  }
+
+  diffPane(t) {
+    const d = this.diff;
+    if (!d) return div().flex_1().px(10).pt(6).text_size(12).text_color(t.dim).child(checking() ? "" : "Loading...");
+    const color = { add: t.ansi2, del: t.ansi1, hunk: t.ansi6, head: t.muted, note: t.dim, ctx: t.foreground, meta: t.foreground };
+    const line = (l) => div().w_full().h(DIFF_ROW).flex_none().flex().items_center().px(10).whitespace_nowrap().text_color(color[l.kind])
+      .when(l.kind === "add", (el) => el.bg(`${t.ansi2}18`)).when(l.kind === "del", (el) => el.bg(`${t.ansi1}18`))
+      .when(l.kind === "head", (el) => el.font_semibold())
+      .child(l.text);
+    const width = Math.max(300, d.longest * DIFF_CHAR + 24);
+    return div().id("loom-diff-pane").flex_1().min_h(0).size_full().relative().font_family(appSettings().font_family ?? "JetBrains Mono").text_size(DIFF_SIZE)
+      .child(div().id(`loom-diff-x-${d.key}`).size_full().overflow_x_scrollbar()
+        .child(div().w_full().min_w(width).h_full()
+          .child(v_virtual_list("loom-diff", d.lines.length, DIFF_ROW, (i) => String(i), (range) => d.lines.slice(range.start, range.end).map(line))
+            .track_scroll(this.dscroll).size_full())))
+      .child(Scrollbar.vertical("loom-diff").viewport_from_layout().absolute().inset_0());
   }
 
   body(t, res, vis) {

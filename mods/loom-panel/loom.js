@@ -112,12 +112,13 @@ export function buildRows(graph) {
     // The stack line runs from a group to the group it is stacked on, when that one is next.
     const stacked = Boolean(g.stacked_on) && Boolean(groups[i + 1]?.names?.some((n) => n.name === g.stacked_on));
     const from = rows.length;
-    for (const n of g.names ?? []) rows.push({ type: "branch", key: `branch:${n.id}`, id: n.id, name: n.name, remote: n.remote });
+    const oids = (g.commits ?? []).map((c) => c.oid);
+    for (const n of g.names ?? []) rows.push({ type: "branch", key: `branch:${n.id}`, id: n.id, name: n.name, remote: n.remote, oids });
     for (const c of g.commits ?? []) commit(c, 1);
     for (const r of rows.slice(from)) r.stacked = stacked;
   });
   const up = graph.upstream;
-  if (up) rows.push({ type: "upstream", key: "upstream", label: up.label, hash: up.base_hash, subject: up.base_subject, ahead: up.commits_ahead ?? 0 });
+  if (up) rows.push({ type: "upstream", key: "upstream", label: up.label, hash: up.base_hash, subject: up.base_subject, date: up.base_date, ahead: up.commits_ahead ?? 0 });
   for (const c of graph.context_commits ?? []) rows.push({ type: "context", key: `ctx:${c.hash}`, hash: c.hash, date: c.date, subject: c.subject });
   return rows;
 }
