@@ -23,7 +23,7 @@ An agent that works in a worktree shows that worktree.
   The panel watches the repo and reloads the tree when it changes.
   A build in a git-ignored folder does not reload it.
   A 10 s timer is the fallback for a lost watch.
-  The ⟳ mark in the header shows that auto-reload is on.
+  The "Auto-reload" setting turns it off.
 - **Messages.**
   The panel says so when git-loom is not installed.
   It says so when the folder is not a git repository.
@@ -52,7 +52,7 @@ Press `?` in the panel to see them.
 | `Tab` | Switch the arrow keys between the tree and the diff |
 | `PgUp` `PgDn` | Scroll the diff a page |
 | `R` `F5` | Reload the tree |
-| `A` | Turn auto-reload on or off, for the session |
+| `A` | Turn the "Auto-reload" setting on or off |
 | `+` `=`, `-` | Show one more or one fewer context commit before the base |
 | `O` | Open git loom in a new tab |
 | `?` | Show or hide the help |

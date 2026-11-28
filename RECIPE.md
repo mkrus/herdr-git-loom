@@ -12,15 +12,14 @@ Each rule loses its marker when the code makes it true.
 ## What you see
 
 - **Look**: as space-patrol, with theme colors only and no fixed hex.
-  The header is 31px, with the title "git loom", a ⟳ mark and a gear button.
+  The header is 31px, with the title "git loom" and a gear button.
   Tree rows are 22px.
   Secondary info is 11.5px `dim` text.
   The drag handle is 4px.
-- **Panel header**: the title "git loom", a ⟳ mark and a gear button.
-  The ⟳ shows while auto-reload is on, and is dim when it is off.
+- **Panel header**: the title "git loom" and a gear button.
   The gear opens the settings dialog.
 - **Folder line**: the repo folder with `~` for home, and the integration branch from `integration_branch`.
-- **Notice line**: one line of dim text at the foot of the panel, for a short refusal such as a refused `Space`.
+- **Notice line**: one line of dim text at the foot of the panel, for a short refusal such as a refused `Space`, and for the state after `A`.
   It clears on the next key.
   A reload sets no notice.
 - **Tree**, filling the panel in "Float" mode and the top part in "Bottom" mode.
@@ -48,7 +47,8 @@ Each rule loses its marker when the code makes it true.
   Herdr cannot resize a window live, so an edge drag shows the new size in the title bar, and the window opens again at that size when the button is released.
   It first opens centered over the whole Herdr window, 60% wide and 70% high.
   The tree takes the whole panel.
-- **Settings dialog**: "Diff view", with "Bottom" and "Float", and a switch "Show hidden branches", off by default.
+- **Settings dialog**: "Diff view", with "Bottom" and "Float", a switch "Auto-reload", on by default,
+  and a switch "Show hidden branches", off by default.
   Changes apply at once.
   The dialog closes on `Esc`, `q` or `Enter`, and has a "Done" button.
 - **Empty states**, each replacing the tree with a message:
@@ -186,9 +186,8 @@ See [ADR-002](docs/decisions.md#adr-002-v1-key-scope).
   Click focuses and moves.
   The wheel scrolls the tree, and the float directly.
 - **`R` and `F5`** reload the tree at once, whether auto-reload is on or off.
-- **`A`** toggles auto-reload, for the session only.
-  It starts on.
-  The ⟳ in the header shows the state.
+- **`A`** flips the "Auto-reload" setting.
+  The notice line then shows "Auto-reload is on" or "Auto-reload is off".
 - **`+` (or `=`) and `-`** show one more or one fewer context commit before the base, and reload.
   The count starts at `loom.statusContext`, else 1, with a floor of 1.
   It is kept for the session only.
@@ -222,8 +221,10 @@ See [ADR-002](docs/decisions.md#adr-002-v1-key-scope).
 
 ### Refresh
 
-- **Auto-reload** is on by default.
+- **Auto-reload** is a global setting, on by default and kept across restarts.
   With it off, no event and no timer reloads.
+  When it turns on, the panel compares at once.
+  While a load runs, or the window is hidden, it compares at the next chance.
 - **Watched folders**: the repo's top folder from `git rev-parse --show-toplevel`, which holds the working tree.
   In a linked worktree, `.git` is a file there, and the state is elsewhere:
   `HEAD`, the index, `rebase-merge` and `loom/state.json` live in the worktree's own dir (`git rev-parse --absolute-git-dir`), and the refs in the common dir (`git rev-parse --git-common-dir`).
@@ -326,7 +327,7 @@ See [ADR-002](docs/decisions.md#adr-002-v1-key-scope).
 - `mod.json`: `place: "none"`, `focusable: true`, `icon` (see Placement), palette entries for its commands.
   `icon.svg` is the icon, and `jsconfig.json` is for the editor.
 - `main.js`: one view with roles chosen by `props()`: the panel, `settings`, `help`, `diff` (the float).
-- Settings in `shared("loom-panel.settings")`: `{ diff: "bottom" | "float", split, float: { w, h }, hidden }`.
+- Settings in `shared("loom-panel.settings")`: `{ diff: "bottom" | "float", split, float: { w, h }, hidden, auto }`.
   The float's place is kept by its window `key` with `keep`.
 - The other files of `mods/loom-panel/`:
   - `loom.js`: runs the checks and `git-loom --agent status -f`, checks the schema, builds the rows.
@@ -370,7 +371,7 @@ See [ADR-002](docs/decisions.md#adr-002-v1-key-scope).
 
 ## Done when
 
-- The ⟳ shows in the header, and is dim after `A`.
+- With "Auto-reload" off, an edit shows only after `R`, also after a restart.
 - A second `install.sh` changes no byte of the layout or `keys.json`.
 - With another sidebar tab in front, `cmd-alt-l` shows the panel and gives it the keyboard.
 - An idle repo does not reload in a loop: the panel's own reads cause no watch events that reload it.

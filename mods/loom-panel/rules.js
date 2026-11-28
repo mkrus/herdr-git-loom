@@ -1,6 +1,6 @@
 // The settings and float rules, in plain code so a harness can run them.
 
-export const DEFAULTS = { diff: "bottom", split: 0.5, float: { w: 0.6, h: 0.7 }, hidden: false };
+export const DEFAULTS = { diff: "bottom", split: 0.5, float: { w: 0.6, h: 0.7 }, hidden: false, auto: true };
 export const SPLIT_MIN = 0.15;
 export const SPLIT_MAX = 0.85;
 export const FLOAT_MIN = 240;
@@ -18,6 +18,7 @@ export function normalize(raw) {
     split: isNum(r.split) ? Math.min(SPLIT_MAX, Math.max(SPLIT_MIN, r.split)) : DEFAULTS.split,
     float: { w: side(f.w, DEFAULTS.float.w), h: side(f.h, DEFAULTS.float.h) },
     hidden: r.hidden === true,
+    auto: r.auto !== false,
   };
 }
 

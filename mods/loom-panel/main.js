@@ -79,7 +79,7 @@ export default class LoomPanel extends View {
     this.asked = null; // the key of the last load asked for
     this.want = null;
     this.busy = false;
-    this.auto = true; // auto-reload, for the session
+    this.autoWas = settings().auto; // the auto-reload setting last drawn, to see it turn on
     this.rec = null; // what the last good load saw: { folder, snap }
     this.failed = false; // the last load gave no answer
     this.ticking = false;
@@ -88,7 +88,7 @@ export default class LoomPanel extends View {
     this.checkedAt = 0; // when the fallback last compared
     this.synced = undefined; // the folder the watch was set for
     this.acx = cx; // the init cx, which the Watcher also uses
-    this.watch = new Watcher({ cx, reload: () => this.reload(cx), enabled: () => this.auto && window()?.visible !== false });
+    this.watch = new Watcher({ cx, reload: () => this.reload(cx), enabled: () => settings().auto && window()?.visible !== false });
     if (checking()) return;
     cx.timer.every(TICK_MS, () => this.tick());
     cx.spawn(async (cx) => {
@@ -222,7 +222,7 @@ export default class LoomPanel extends View {
     const visible = window()?.visible !== false;
     const seen = seeWindow(this.hidden, visible);
     if (!visible) this.hidden = true;
-    if (this.ticking || this.busy || !this.auto || !folder || remote || !visible) return;
+    if (this.ticking || this.busy || !settings().auto || !folder || remote || !visible) return;
     this.hidden = seen.hidden;
     now = now || seen.catchUp;
     if (!now && !tickDue({ now: t, drawnAt: this.drawnAt, checkedAt: this.checkedAt })) return;
@@ -322,8 +322,9 @@ export default class LoomPanel extends View {
     else if (esc === "back" || k === "q") this.goBack();
     else if (k === "r" || k === "shift-r" || k === "f5") this.reload(cx);
     else if (k === "shift-a" || e.key_char === "A") {
-      this.auto = !this.auto;
-      if (this.auto) this.tick(true);
+      const auto = !settings().auto;
+      saveSettings({ auto });
+      this.notice = auto ? "Auto-reload is on" : "Auto-reload is off";
     }
     else if (k === "shift-o" || e.key_char === "O") this.openTui();
     else if (k === "?" || k === "shift-/" || e.key_char === "?") openOverlay({ mod: MOD, kind: "dialog", width: 480, props: { help: true } });
@@ -367,6 +368,9 @@ export default class LoomPanel extends View {
     this.where = follow(this.last);
     this.drawnAt = Date.now();
     if (this.hidden && window()?.visible !== false && !checking()) this.tick(true);
+    const { auto } = settings();
+    if (auto && !this.autoWas && !checking()) this.tick(true);
+    this.autoWas = auto;
     const { folder, remote } = this.where;
     const key = `${folder}|${remote}|${settings().hidden}`;
     // render is the one place that sees a folder change, since Herdr calls it on each live change.
@@ -381,7 +385,6 @@ export default class LoomPanel extends View {
       .child(h_flex().h(31).pl(16).pr(10).flex_none().items_center().justify_between().text_size(11.5).text_color(t.dim)
         .child("git loom")
         .child(h_flex().items_center().gap(4)
-          .child(div().tooltip(this.auto ? "Auto-reload is on" : "Auto-reload is off").text_color(this.auto ? t.foreground : t.dim).child("⟳"))
           .child(div().id("loom-gear").size(26).flex_none().flex().items_center().justify_center().rounded(6).cursor_pointer()
             .hover((s) => s.bg(t.hover).text_color(t.foreground)).tooltip("Settings").on_click(() => this.openSettings())
             .child(icon("settings", 14)))))

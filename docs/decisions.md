@@ -198,9 +198,9 @@ A mod cannot read git's files cheaply, and the panel is mostly watched while an 
   A panel that is visible but idle must keep its watch, so watch events always reload.
 - This replaces the TUI's 2 s file fingerprint.
 - A reload shows no notice.
-  A ⟳ mark in the header shows auto-reload, dim when off.
+  "Auto-reload" is a kept setting in the settings dialog, and the header has no mark for it.
 - `R` and `F5` reload at once.
-  `A` toggles auto-reload for the session.
+  `A` flips the "Auto-reload" setting.
 - A change of folder reloads at once.
 
 ### Consequences
