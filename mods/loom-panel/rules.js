@@ -6,6 +6,9 @@ export const SPLIT_MAX = 0.85;
 export const FLOAT_MIN = 240;
 
 const isNum = (v) => typeof v === "number" && Number.isFinite(v);
+// The float window's key: the base key, or one made for a move (see moveKey).
+export const FLOAT_KEY = "loom-panel.diff";
+const windowKey = (k) => typeof k === "string" && (k === FLOAT_KEY || k.startsWith(`${FLOAT_KEY}.`));
 // A float side is a share of the window (above 0, up to 1), or pixels (at least FLOAT_MIN).
 const side = (v, d) => (isNum(v) && ((v > 0 && v <= 1) || v >= FLOAT_MIN) ? v : d);
 
@@ -16,7 +19,7 @@ export function normalize(raw) {
   return {
     diff: r.diff === "float" ? "float" : "bottom",
     split: isNum(r.split) ? Math.min(SPLIT_MAX, Math.max(SPLIT_MIN, r.split)) : DEFAULTS.split,
-    float: { w: side(f.w, DEFAULTS.float.w), h: side(f.h, DEFAULTS.float.h) },
+    float: { w: side(f.w, DEFAULTS.float.w), h: side(f.h, DEFAULTS.float.h), ...(windowKey(f.key) ? { key: f.key } : {}) },
     hidden: r.hidden === true,
     auto: r.auto !== false,
   };
@@ -97,3 +100,12 @@ export function endPath(p) {
   const names = String(p).split("/").filter((n) => n && n !== "~");
   return p.length > 32 && names.length > 3 ? `…/${names.slice(-2).join("/")}` : p;
 }
+
+// A float size given as shares of the window, which only the first open uses: Herdr then sizes the window.
+// In pixels, the window is sized by its content, so a drag can resize it live.
+export const isShare = (f) => f.w <= 1 || f.h <= 1;
+
+// A drag of a left or top edge, or a corner with one, must move the window. Herdr keeps a window's
+// top left when it is opened again under its key, and ignores `at`, so the move needs a new key.
+export const movesWindow = (edges) => Boolean(edges.left || edges.top);
+export const moveKey = (now) => `${FLOAT_KEY}.${now}`;

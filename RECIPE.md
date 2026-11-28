@@ -60,7 +60,10 @@ Each rule loses its marker when the code makes it true.
   While the diff of a new row loads, the area shows a dim "Loading...".
 - **Diff, "Float" mode**: a window over the Herdr window, with a title bar and a close button.
   It is resizable by its edges.
-  Herdr cannot resize a window live, so an edge drag shows the new size in the title bar, and the window opens again at that size when the button is released.
+  A drag of the right edge, the bottom edge or the bottom-right corner resizes it live.
+  A drag of an edge or corner with a left or top side shows the new size in the title bar while it lasts.
+  On the release of such a drag, the window opens again at its new place and size.
+  A right or bottom drag keeps the window as it is.
   It first opens centered over the whole Herdr window, 60% wide and 70% high.
   The tree takes the whole panel.
 - **Settings dialog**: "Diff view", with "Bottom" and "Float", a switch "Auto-reload", on by default,
@@ -366,7 +369,13 @@ See [ADR-002](docs/decisions.md#adr-002-v1-key-scope).
   `icon.svg` is the icon, and `jsconfig.json` is for the editor.
 - `main.js`: one view with roles chosen by `props()`: the panel, `settings`, `help`, `diff` (the float).
 - Settings in `shared("loom-panel.settings")`: `{ diff: "bottom" | "float", split, float: { w, h }, hidden, auto }`.
-  The float's place is kept by its window `key` with `keep`.
+  The float's place is kept by its window `key` with `keep`, and the key is in the settings as `float.key`.
+- The float is sized by its content once its size is in pixels: the view sets its own width and height.
+  The first open uses shares of the window (60% × 70%); the first size report saves pixels and opens it again in its place.
+- Herdr keeps a window's top left when its key opens it again, and ignores `at` then.
+  So a left or top drag closes the window and opens it under a new key (`loom-panel.diff.<time>`) at the new place.
+  The new key goes in the settings once the new window is open, so the place and the reopen on restart follow it.
+  Herdr then holds a remembered spot for each key used before; that small cost is accepted.
 - The other files of `mods/loom-panel/`:
   - `loom.js`: runs the checks and `git-loom --agent status -f`, checks the schema, builds the rows.
   - `diff.js`: the diff commands of the table.
