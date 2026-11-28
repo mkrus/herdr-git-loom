@@ -11,9 +11,9 @@ const firstLine = (s) => String(s ?? "").trim().split("\n")[0];
 
 const PAUSED_PATHS = ["rebase-merge", "rebase-apply", "MERGE_HEAD", "CHERRY_PICK_HEAD", "loom/state.json"];
 const PLAIN = {
-  rebase: "A git rebase is in progress. Finish it with git rebase --continue or --abort.",
-  merge: "A git merge is in progress. Finish it with git merge --continue or --abort.",
-  "cherry-pick": "A git cherry-pick is in progress. Finish it with git cherry-pick --continue or --abort.",
+  rebase: "A git rebase is in progress. Finish it with `git rebase --continue` or `git rebase --abort`.",
+  merge: "A git merge is in progress. Finish it with `git merge --continue` or `git merge --abort`.",
+  "cherry-pick": "A git cherry-pick is in progress. Finish it with `git cherry-pick --continue` or `git cherry-pick --abort`.",
 };
 
 const empty = (id, text, extra = {}) => ({ kind: "empty", id, text, ...extra });

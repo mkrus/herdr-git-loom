@@ -52,12 +52,18 @@ Each rule loses its marker when the code makes it true.
   and a switch "Show hidden branches", off by default.
   Changes apply at once.
   The dialog closes on `Esc`, `q` or `Enter`, and has a "Done" button.
-- **Empty states**, each replacing the tree with a message:
+- **Empty states**, each replacing the tree with a message, centered in its place.
+  The first line is 15px, and the others are 14px `muted`; the words wrap, centered.
+  A warning has a 22px ⚠ above the text, and a second line, such as the folder, is 13px `dim`.
+  A command shows in a box, in Herdr's terminal font at 13px, the font of the diff.
+  A command is text in backticks, or a command after a colon at the end of a line that starts with `git`, `git-loom`, `loom` or `cargo`.
+  The "Open git loom" button is under the text.
+  The states:
   - git-loom not installed: a warning and the line `cargo install git-loom`.
   - Folder not found: "Folder not found", with the folder.
   - Not a git repo: "Not a git repository", with the folder.
   - A paused git-loom operation: git-loom's message as the text, and a button "Open git loom" that opens the TUI.
-  - A paused plain git operation (no git-loom state): the panel's own text for the kind, such as "A git rebase is in progress. Finish it with git rebase --continue or --abort.", and no button, since the TUI cannot continue it.
+  - A paused plain git operation (no git-loom state): the panel's own text for the kind, such as "A git rebase is in progress. Finish it with `git rebase --continue` or `git rebase --abort`.", and no button, since the TUI cannot continue it.
   - A remote space: "Not supported on remote spaces".
   - No folder for the active tab: "No folder".
   - An answer with no readable JSON, or an error with no `message`: "git-loom gave no readable answer (exit N)", with the first line of its stderr.
@@ -97,9 +103,9 @@ Each rule loses its marker when the code makes it true.
   - Only a git file exists: a plain git operation is paused.
     The panel shows its own text for the kind, with no tree and no button.
     It does not run `status`.
-    - Rebase (`rebase-merge` or `rebase-apply`): "A git rebase is in progress. Finish it with git rebase --continue or --abort."
-    - Merge (`MERGE_HEAD`): "A git merge is in progress. Finish it with git merge --continue or --abort."
-    - Cherry-pick (`CHERRY_PICK_HEAD`): "A git cherry-pick is in progress. Finish it with git cherry-pick --continue or --abort."
+    - Rebase (`rebase-merge` or `rebase-apply`): "A git rebase is in progress. Finish it with `git rebase --continue` or `git rebase --abort`."
+    - Merge (`MERGE_HEAD`): "A git merge is in progress. Finish it with `git merge --continue` or `git merge --abort`."
+    - Cherry-pick (`CHERRY_PICK_HEAD`): "A git cherry-pick is in progress. Finish it with `git cherry-pick --continue` or `git cherry-pick --abort`."
     - When several exist, rebase wins, then merge, then cherry-pick.
   - `loom/state.json` wins over all three.
 - **Schema**: the panel reads `graph.schema` first and accepts only 1.

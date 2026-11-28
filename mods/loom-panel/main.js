@@ -2,12 +2,12 @@
 
 import { View, div, svg } from "gpui-kit";
 import { v_flex, h_flex, ScrollHandle, VirtualListScrollHandle } from "gpui-base";
-import { spaces, panes, focused, terminals, run, theme, nextCommand, checking, home, props, window, openOverlay, closeOverlay } from "herdr";
+import { spaces, panes, focused, terminals, run, theme, nextCommand, checking, home, props, window, openOverlay, closeOverlay, settings as appSettings } from "herdr";
 import { follow } from "./folder.js";
 import { load, statusContext } from "./loom.js";
 import { fetchDiff, scrollStep, tabWidth, view } from "./diff.js";
 import { diffPane, DIFF_ROW } from "./diffpane.js";
-import { escapeStep, floatAction, rowTitle, SPLIT_MIN, SPLIT_MAX } from "./rules.js";
+import { escapeStep, floatAction, messageParts, rowTitle, SPLIT_MIN, SPLIT_MAX } from "./rules.js";
 import { settings, saveSettings } from "./store.js";
 import { Watcher, TICK_MS, tickDue, seeWindow, loadSeen, changed, loadFailed } from "./watch.js";
 import { MOD, live, publish, openFloat, closeFloat, initFloat, closedFloat, floatView } from "./float.js";
@@ -468,11 +468,20 @@ export default class LoomPanel extends View {
   }
 
   emptyState(t, res) {
-    return v_flex().id("loom-empty").flex_1().min_h(0).px(16).pt(8).gap(8).text_size(12).text_color(t.muted)
-      .child(div().flex().gap(6).when(res.warn, (el) => el.child(div().text_color(t.working).child("⚠"))).child(v_flex().flex_1().min_w(0).children(res.text.split("\n").map((l) => div().child(l)))))
-      .when(res.code, (el) => el.child(div().px(8).py(4).rounded(4).bg(t.raised).text_color(t.foreground).child(res.code)))
-      .when(res.sub, (el) => el.child(div().text_size(11.5).text_color(t.dim).child(res.sub)))
-      .when(res.id === "paused-loom", (el) => el.child(div().id("loom-open-tui").self_start().px(10).py(4).rounded(4).bg(t.raised).text_color(t.foreground).cursor_pointer()
+    // Commands in Herdr's terminal font, as the diff; words wrap, so a command stays whole.
+    const code = (text) => div().max_w_full().px(8).py(3).rounded(5).bg(t.raised).text_color(t.foreground)
+      .font_family(appSettings().font_family ?? "JetBrains Mono").text_size(13).child(text);
+    const line = (parts, first) => h_flex().max_w_full().flex_wrap().justify_center().items_center().gap(5)
+      .text_size(first ? 15 : 14).text_color(first ? t.foreground : t.muted)
+      .children(parts.flatMap((p) => (p.code ? [h_flex().max_w_full().items_center().child(code(p.code)).when(Boolean(p.after), (el) => el.child(p.after))]
+        : p.text.split(/\s+/).filter(Boolean).map((w) => div().child(w)))));
+    // pb leaves room for the header and folder line above, so the text sits in the middle of the panel.
+    return v_flex().id("loom-empty").flex_1().min_h(0).px(20).pb(30).gap(10).items_center().justify_center()
+      .when(res.warn, (el) => el.child(div().text_size(22).text_color(t.working).child("⚠")))
+      .children(messageParts(res.text).map((parts, i) => line(parts, i === 0)))
+      .when(res.code, (el) => el.child(code(res.code)))
+      .when(res.sub, (el) => el.child(div().max_w_full().text_center().text_size(13).text_color(t.dim).child(res.sub)))
+      .when(res.id === "paused-loom", (el) => el.child(div().id("loom-open-tui").mt(4).px(12).py(6).rounded(6).bg(t.raised).text_size(13).text_color(t.foreground).cursor_pointer()
         .hover((s) => s.bg(t.hover)).on_click(() => this.openTui()).child("Open git loom")));
   }
 

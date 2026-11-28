@@ -67,3 +67,26 @@ export function rowTitle(row) {
     default: return row.path ?? "";
   }
 }
+
+// A message as lines of parts, [{ text } | { code, after }]: a command in backticks, or a command
+// after a colon at the end of a line (git, git-loom, loom or cargo, with an argument), is code.
+// Punctuation right after a command goes in `after`, to stay with its box.
+// A line with an unmatched backtick is plain text, since git-loom's messages come from outside.
+export function messageParts(text) {
+  const CMD = /^(.*:)\s+((?:git|git-loom|loom|cargo) \S.*)$/;
+  return String(text).split("\n").filter((l) => l.trim()).map((line) => {
+    const m = CMD.exec(line);
+    if (m && !line.includes("`")) return [{ text: m[1] }, { code: m[2], after: "" }];
+    const bits = line.split("`");
+    if (bits.length % 2 === 0) return [{ text: line.trim() }];
+    const parts = [];
+    bits.forEach((p, i) => {
+      if (i % 2) return parts.push({ code: p, after: "" });
+      const punct = parts.length ? /^[.,;:!?)]+/.exec(p)?.[0] ?? "" : "";
+      if (punct) parts[parts.length - 1].after = punct;
+      const rest = p.slice(punct.length).trim();
+      if (rest) parts.push({ text: rest });
+    });
+    return parts.filter((p) => p.code || p.text);
+  });
+}
