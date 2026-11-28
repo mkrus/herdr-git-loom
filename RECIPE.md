@@ -209,11 +209,8 @@ See [ADR-002](docs/decisions.md#adr-002-v1-key-scope).
   It selects the panel's tab in each stack that holds it, shows each hidden column above it, then sends `loom-panel.focus`.
   A layout without the panel gives a Herdr toast, and so does an error.
   It is bindable in `keys.json`.
-  The repo ships a `keys.json` to merge, as herdr-space-patrol does, with `cmd-alt-l` bound to `mod.open:loom-panel-focus`.
-  The README says to merge it.
-  `install.sh` checks that the key is free.
-  It reads `keys.json` in `${HERDR_APP_HOME:-$HOME/.config/herdr-app}`, the same folder it installs into, as the sibling's `install.sh` does.
-  The key counts as free when it is unbound, or bound to `mod.open:loom-panel-focus` or `loom-panel.focus`.
+  The repo ships a `keys.json`, as herdr-space-patrol does, with `cmd-alt-l` bound to `mod.open:loom-panel-focus`.
+  `install.sh` adds the binding, as "Install" below says.
   The panel remembers the pane that had focus.
 - **No resize keys.**
   `Ctrl-←` and `Ctrl-→` (the TUI's pane width) have no meaning here.
@@ -279,8 +276,7 @@ See [ADR-002](docs/decisions.md#adr-002-v1-key-scope).
 ### Placement
 
 - **A block in `sidebar-right`.**
-  The README gives the JSON line, and the owner adds it to the layout.
-  `install.sh` never edits a layout.
+  `install.sh` adds it, and the README gives the JSON line to add it by hand.
 - **A tab by itself**: space-patrol's right-sidebar tabs take a mod that adds itself to the column.
   The tab has the title "git loom" and its own icon.
   The mod ships `icon.svg` and names it in its own `mod.json` with the key `icon`.
@@ -289,6 +285,28 @@ See [ADR-002](docs/decisions.md#adr-002-v1-key-scope).
   That is a change in the herdr-space-patrol repo, not here.
   See [ADR-003](docs/decisions.md#adr-003-placement-and-overlap).
   **Not built**
+
+### Install
+
+- `install.sh` works in `${HERDR_APP_HOME:-$HOME/.config/herdr-app}`.
+  It copies both mods, then adds the block and the key where they are missing.
+  `--copy-only` copies the mods and leaves the layout and `keys.json` alone.
+- **The block** goes into the shown layout, the one `shared.json` names, else `main`.
+  It goes at the end of the one stack in the `sidebar-right` column, or of the column when that has no stack or several.
+  A layout that has the panel anywhere stays as it is.
+- **The key** is `cmd-alt-l` for `mod.open:loom-panel-focus`, in `"global"`.
+  It is added only when the layout has the panel, and `install.sh` says so when it is not.
+  A binding to `loom-panel.focus` becomes the new one.
+  A binding to any other command, in any section, stays, and `install.sh` names it.
+- **Files it leaves alone**, with a message that says what to add by hand:
+  a layout of Herdr's own (`installed.json` lists it), a layout with no `sidebar-right` column,
+  a file it cannot read or write, and a file whose formatting a rewrite would lose.
+  It does not create a missing `keys.json`.
+  With no `python3`, it only copies the mods.
+- Before its first change to a file, it copies the file to `<name>.before-loom-panel`.
+  A backup that exists stays.
+  It writes a file in one step, so Herdr never reads half of it.
+  See [ADR-007](docs/decisions.md#adr-007-installsh-adds-the-block-and-the-key).
 
 ### Commands
 
@@ -329,7 +347,7 @@ See [ADR-002](docs/decisions.md#adr-002-v1-key-scope).
   `init()` starts nothing while `checking()` is true.
 - The `O` tab starts as space-patrol starts its git loom tab:
   `hc run --bg --no-parent --rm --cwd <folder> --label herdr.space=<id> --label herdr.tab=<new id> -- <full path of git-loom> tui`.
-- `install.sh` copies `mods/loom-panel/` and `mods/loom-panel-focus/` to `${HERDR_APP_HOME:-~/.config/herdr-app}/mods/`, as in herdr-space-patrol.
+- `install.sh` is POSIX `sh` with `rsync`, and a `python3` script inside it edits the JSON.
 
 ## Watch out
 
@@ -343,6 +361,7 @@ See [ADR-002](docs/decisions.md#adr-002-v1-key-scope).
   A key bound to `loom-panel.focus` does nothing while another tab of the sidebar is in front.
 - The launcher's 150 ms wait is fixed, and Herdr does not say whether a command arrived.
   A panel that draws later shows, but does not get the keyboard.
+- Herdr keeps a `keys.json` with any edit as the owner's, so new default shortcuts need adding by hand.
 - A mod reached through a symlink is not reloaded when its files change: copy it in (`install.sh`).
 - A mod's popup stops its async work when it closes.
   The panel hands work that waits to the main view through shared state.
@@ -352,6 +371,7 @@ See [ADR-002](docs/decisions.md#adr-002-v1-key-scope).
 ## Done when
 
 - The ⟳ shows in the header, and is dim after `A`.
+- A second `install.sh` changes no byte of the layout or `keys.json`.
 - With another sidebar tab in front, `cmd-alt-l` shows the panel and gives it the keyboard.
 - An idle repo does not reload in a loop: the panel's own reads cause no watch events that reload it.
 - A folder that does not exist shows "Folder not found".

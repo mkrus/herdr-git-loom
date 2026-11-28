@@ -82,18 +82,23 @@ Herdr sends `loom-panel.*` commands to a panel that shows, so they do nothing wh
    It needs `rsync`.
    It copies `mods/loom-panel` and `mods/loom-panel-focus` into `~/.config/herdr-app/mods/`, or into `$HERDR_APP_HOME/mods/` when that is set.
    Run it again to update.
-2. Add the panel to the `sidebar-right` column of your layout, as a child of the column or of its tab stack:
+2. `install.sh` also adds the panel to the layout that shows, and binds `cmd-alt-l` in `keys.json`.
+   It needs `python3` for that, and a layout of your own with a `sidebar-right` column.
+   Herdr's own layouts have no such column, and Herdr replaces them at each start, so it adds nothing there.
+   It adds only what is missing, and keeps a copy of each file as `<name>.before-loom-panel`.
+   It never takes a key from another command.
+   If you take the block out, the next `./install.sh` puts it back.
+   `./install.sh --copy-only` copies the mods and changes nothing else.
+3. When it says it cannot add one of them, add it by hand.
+   The block goes in the `sidebar-right` column, as a child of the column or of its tab stack:
 
    ```json
    { "id": "loom-panel", "type": "block", "content": { "mod": "loom-panel" }, "title": "git loom" }
    ```
 
-   The panel shows nothing until you add this block.
-   `install.sh` never edits a layout.
-3. Merge `keys.json` into `~/.config/herdr-app/keys.json`.
+   For the key, merge `keys.json` into `~/.config/herdr-app/keys.json`.
    It binds `cmd-alt-l` to `mod.open:loom-panel-focus`.
    The key needs a layout with the panel in it.
-   `install.sh` warns when `cmd-alt-l` is bound to another command.
 4. Install [git-loom](https://github.com/narnaud/git-loom): `cargo install git-loom`.
 
 ## Notes

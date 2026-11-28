@@ -8,6 +8,7 @@
 | [ADR-004](#adr-004-the-panel-follows-the-active-tab) | The panel follows the active tab | Accepted |
 | [ADR-005](#adr-005-one-diff-view-setting) | One diff view setting | Accepted |
 | [ADR-006](#adr-006-refresh-by-folder-watch-with-a-slow-timer) | Refresh by folder watch with a slow timer | Accepted |
+| [ADR-007](#adr-007-installsh-adds-the-block-and-the-key) | `install.sh` adds the block and the key | Accepted |
 
 ## ADR-001: Data-source contract
 
@@ -97,15 +98,14 @@ gitview and space-patrol already offer git features.
 ### Decision
 
 - The mod is a new block in the `sidebar-right` column.
-  The README gives the JSON line, and the owner adds it.
-- `install.sh` never edits a layout.
+  [ADR-007](#adr-007-installsh-adds-the-block-and-the-key) says how it gets there.
 - The mod joins space-patrol's right-sidebar tabs by itself, with its own icon.
 - The mod complements gitview and space-patrol's "git loom" menu item.
   It changes neither.
 
 ### Consequences
 
-- The mod does nothing until the owner adds the block.
+- The mod does nothing until the layout has the block.
 - space-patrol's `panels.js` picks a tab icon by mod name, and shows none for an unknown mod.
 - loom-panel ships its icon and names it with the key `icon` in its own `mod.json`.
   Herdr's `mod.json` has no such field: it is a convention between the owner's mods.
@@ -208,3 +208,37 @@ A mod cannot read git's files cheaply, and the panel is mostly watched while an 
 - Every git call uses `--no-optional-locks`.
   A call that rewrites the index would be seen again by the watch: a loop.
 - An index rewrite by another tool reloads once, as in the TUI.
+
+## ADR-007: `install.sh` adds the block and the key
+
+Status: accepted.
+
+### Context
+
+The panel shows only when a layout has its block, and `cmd-alt-l` works only when `keys.json` binds it.
+Both files are the owner's, and Herdr applies them at once.
+Herdr replaces its own layouts at each start.
+
+### Options
+
+- `install.sh` copies the mods, and the owner adds both by hand.
+  A fresh install then shows nothing.
+- `install.sh` adds both.
+- The mod adds itself with `layout.set` while it runs.
+  It does not run until a layout has it.
+
+### Decision
+
+- `install.sh` adds the block to the shown layout and the key to `keys.json`, where they are missing.
+- It never replaces another command's key, never edits Herdr's own layouts, and never reformats a file.
+  In those cases it says what to add by hand.
+- It keeps a copy of each file before its first change.
+- `--copy-only` updates the mods and nothing else.
+
+### Consequences
+
+- A stock Herdr shows one of its own layouts, so `install.sh` adds nothing there.
+  The person clones a layout and gives it a `sidebar-right` column first.
+- A plain `install.sh` puts the block back after the owner takes it out.
+- The JSON edit needs `python3`.
+- Nothing takes the block or the key out again: the owner does, or puts the copy back.
