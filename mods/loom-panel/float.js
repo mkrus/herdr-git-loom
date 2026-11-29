@@ -17,7 +17,8 @@ const EDGE = 6;
 // id: the open window. dismissed: closed until the user picks a row.
 // quietUntil: until then a close is the panel closing or reopening the window, so it is no dismissal.
 // diff, scroll, title, focus: what the panel shows in it. rev: counts changes, for the window to see.
-export const live = { id: null, dismissed: false, quietUntil: 0, diff: null, scroll: null, title: "", focus: false, rev: 0 };
+// panel: a panel copy is open. splitNewUntil, splitFails: see split.js and the panel's syncSplit.
+export const live = { id: null, dismissed: false, quietUntil: 0, diff: null, scroll: null, title: "", focus: false, rev: 0, panel: false, lastFocus: null, splitNewUntil: 0, splitFails: 0 };
 
 export const publish = (change) => {
   Object.assign(live, change);

@@ -146,11 +146,11 @@ Status: accepted.
 
 ### Context
 
-The owner wants the diff under the tree, or in a floating window.
+The owner wants the diff under the tree, in a floating window, or in a pane of the active tab.
 
 ### Decision
 
-- One global setting, "Diff view", with "Bottom" and "Float".
+- One global setting, "Diff view", with "Bottom", "Float" and "Split".
   It is not per space and not per tab.
 - It is chosen in a settings dialog, from a gear in the panel header and a palette command.
 - "Bottom" has a drag handle, and its size is kept.
@@ -160,11 +160,13 @@ The owner wants the diff under the tree, or in a floating window.
   The left and top edges do not resize it, since Herdr has no call to move a window.
   It shows only for a row with a diff, not for "no changes" or "no commits of its own".
   `Esc` or its close button hides it, until the user picks a row.
+- "Split" is a pane on the right of the focused pane in the active tab.
+  It stays in the tab where it opened, and its width is kept.
 
 ### Consequences
 
 - Only one view exists at a time, so the code keeps one diff state.
-- The panel keeps the keyboard in both modes.
+- The panel keeps the keyboard in every mode.
   The float never takes it, and `Tab` moves the arrows between tree and diff.
 
 ## ADR-006: Refresh by folder watch with a slow timer

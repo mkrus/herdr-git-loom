@@ -1,9 +1,11 @@
 // The settings and float rules, in plain code so a harness can run them.
 
-export const DEFAULTS = { diff: "bottom", split: 0.5, float: { w: 0.6, h: 0.7 }, hidden: false, auto: true };
+export const DEFAULTS = { diff: "bottom", split: 0.5, float: { w: 0.6, h: 0.7 }, paneW: null, hidden: false, auto: true };
 export const SPLIT_MIN = 0.15;
 export const SPLIT_MAX = 0.85;
 export const FLOAT_MIN = 240;
+// The narrowest "Split" pane width that is kept, in px.
+export const SPLIT_PANE_MIN = 200;
 
 const isNum = (v) => typeof v === "number" && Number.isFinite(v);
 // The float window's key: the base key, or one an older version made to move the window.
@@ -17,9 +19,11 @@ export function normalize(raw) {
   const r = raw && typeof raw === "object" ? raw : {};
   const f = r.float && typeof r.float === "object" ? r.float : {};
   return {
-    diff: r.diff === "float" ? "float" : "bottom",
+    diff: r.diff === "float" || r.diff === "split" ? r.diff : "bottom",
     split: isNum(r.split) ? Math.min(SPLIT_MAX, Math.max(SPLIT_MIN, r.split)) : DEFAULTS.split,
     float: { w: side(f.w, DEFAULTS.float.w), h: side(f.h, DEFAULTS.float.h), ...(windowKey(f.key) ? { key: f.key } : {}) },
+    // The "Split" pane's width, or null until a pane has shown one.
+    paneW: isNum(r.paneW) && r.paneW >= SPLIT_PANE_MIN ? r.paneW : null,
     hidden: r.hidden === true,
     auto: r.auto !== false,
   };
@@ -36,6 +40,22 @@ export function floatAction({ diff, open, dismissed, haveRow, content }) {
   if (diff !== "float" || !haveRow || content === false) return open ? "close" : "none";
   if (content == null) return "none";
   return !open && !dismissed ? "open" : "none";
+}
+
+// What the panel does about the "Split" pane: "open", "close" or "none".
+// It opens for a row with a diff, and stays where it is through rows, reloads and tab changes.
+// It closes only when the diff view is no longer "Split". A dismissed pane waits for a row pick.
+export function splitAction({ diff, open, dismissed, haveRow, content }) {
+  if (diff !== "split") return open ? "close" : "none";
+  return !open && !dismissed && haveRow && content === true ? "open" : "none";
+}
+
+// The pane.resize that takes a "Split" pane from `width` to `want`, or null when it is close enough.
+// The pane is on the right, so its left border moves: left grows it, right shrinks it.
+export function paneResize(width, want) {
+  const d = Math.round(want - width);
+  if (Math.abs(d) < 2) return null;
+  return { direction: d > 0 ? "left" : "right", px: Math.abs(d) };
 }
 
 // A close by the panel (a reopen, a close for no tree) is quiet for a second, so it is no dismissal.

@@ -15,7 +15,7 @@ An agent that works in a worktree shows that worktree.
   A branch shows its remote state as a shape: synced, different, gone or never pushed.
   A commit opens to show its changed files.
 - **Diff.**
-  The diff of the cursor row shows under the tree, or in a floating window.
+  The diff of the cursor row shows under the tree, in a floating window, or in a pane of the active tab.
   The "Diff view" setting picks one.
   Long lines stay whole, and the diff scrolls sideways.
   A diff above 512 KB is cut, with a line that says so.
@@ -31,7 +31,7 @@ An agent that works in a worktree shows that worktree.
   A paused git-loom operation has a button that opens git loom.
   Remote spaces are not supported.
 - **Settings.**
-  The gear in the header opens a dialog with "Diff view" ("Bottom" or "Float") and "Show hidden branches".
+  The gear in the header opens a dialog with "Diff view" ("Bottom", "Float" or "Split") and "Show hidden branches".
   Both are kept across restarts.
 
 The panel only reads the repo.

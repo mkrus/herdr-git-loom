@@ -2,7 +2,7 @@
 
 A Herdr panel for the right sidebar.
 It shows the state of the git repository in the active tab, as the git-loom status tree.
-Select a working file or a commit, and its diff shows under the tree or in a floating window.
+Select a working file or a commit, and its diff shows under the tree, in a floating window, or in a pane of the active tab.
 It follows the folder of the active tab, so an agent's worktree shows when the agent works in one.
 
 A rule with the marker **Not built** has no code yet.
@@ -26,7 +26,7 @@ Each rule loses its marker when the code makes it true.
 - **Notice line**: one line of dim text at the foot of the panel, for a short refusal such as a refused `Space`, and for the state after `A`.
   It clears on the next key.
   A reload sets no notice.
-- **Tree**, filling the panel in "Float" mode and the top part in "Bottom" mode.
+- **Tree**, filling the panel in "Float" and "Split" mode, and the top part in "Bottom" mode.
   One row per entity, in the order of `git-loom status -f`:
   the `[local changes]` header (`zz`), working files, branch names, commits, commit files, the upstream marker, and context commits.
   Empty groups come first, then the top of each stack down, as `branches` lists them.
@@ -64,7 +64,10 @@ Each rule loses its marker when the code makes it true.
   A drag of the title bar moves it.
   It first opens centered over the whole Herdr window, 60% wide and 70% high.
   The tree takes the whole panel.
-- **Settings dialog**: "Diff view", with "Bottom" and "Float", a switch "Auto-reload", on by default,
+- **Diff, "Split" mode**: a pane on the right of the focused pane in the active tab, with Herdr's pane header.
+  Under the header, a line shows the row's title, as the float's title bar does.
+  The tree takes the whole panel.
+- **Settings dialog**: "Diff view", with "Bottom", "Float" and "Split", a switch "Auto-reload", on by default,
   and a switch "Show hidden branches", off by default.
   Changes apply at once.
   The dialog closes on `Esc`, `q` or `Enter`, and has a "Done" button.
@@ -161,7 +164,7 @@ Each rule loses its marker when the code makes it true.
   Tabs expand to `loom.tuiTabWidth` spaces, else 4.
   A value below 1 or unparsable is ignored.
   Long diff lines stay whole, with no wrapping.
-  The diff scrolls sideways, by shift-wheel or trackpad, in "Bottom" and in "Float" mode.
+  The diff scrolls sideways, by shift-wheel or trackpad, in every mode.
 - **Folder**: the live folder of the focused terminal or agent pane in the active tab.
   - The focus on a mod pane keeps the last folder.
   - With no focused terminal, the folder last shown for that tab gives it.
@@ -217,12 +220,12 @@ See [ADR-002](docs/decisions.md#adr-002-v1-key-scope).
   On the upstream row or a context-commit row, `Space` changes no mark and shows "Cannot mark this row" in the notice line.
   The cursor still moves down, as on any row.
   The marks clear on reload, and when a row closes the rows it hides drop out.
-- **`Tab`** switches the arrow keys between tree and diff, in "Bottom" and in "Float" mode.
+- **`Tab`** switches the arrow keys between tree and diff, in every mode.
   With the diff focused, `↑`/`k` and `↓`/`j` scroll it.
   `PgUp` and `PgDn` always scroll the diff a page.
-  The panel keeps the keyboard in "Float" mode.
+  The panel keeps the keyboard in "Float" and "Split" mode.
   Click focuses and moves.
-  The wheel scrolls the tree, and the float directly.
+  The wheel scrolls the tree, and the float or the pane directly.
 - **`R` and `F5`** reload the tree at once, whether auto-reload is on or off.
 - **`A`** flips the "Auto-reload" setting.
   The notice line then shows "Auto-reload is on" or "Auto-reload is off".
@@ -300,7 +303,7 @@ See [ADR-002](docs/decisions.md#adr-002-v1-key-scope).
 
 ### Diff view
 
-- **One global setting**, "Diff view": "Bottom" or "Float".
+- **One global setting**, "Diff view": "Bottom", "Float" or "Split".
   It is kept across restarts, as is "Show hidden branches".
   It is chosen in the settings dialog, opened from the gear or from the palette command `loom-panel.settings`.
   See [ADR-005](docs/decisions.md#adr-005-one-diff-view-setting).
@@ -316,6 +319,21 @@ See [ADR-002](docs/decisions.md#adr-002-v1-key-scope).
   `Esc` or its close button hides it.
   It opens again when you pick a row: a key that moves the cursor, or a click on a row.
   A space or folder change, a tree reload, or a tree that goes and comes back keeps it hidden.
+- **Split**: a pane on the right of the focused pane in the active tab.
+  It opens for the first row with something to see, as the float does.
+  It follows the cursor row live.
+  It stays in the tab where it opened, through other tabs, empty rows and reloads.
+  Other tabs get no pane while it is open.
+  Herdr keeps it with its tab across restarts.
+  Its width is kept: a new pane opens at the last width the pane had.
+  The keyboard stays where it was when the pane opens.
+  Closing the pane hides it until you pick a row; it then opens in the active tab.
+  Another "Diff view" closes it.
+  `Esc` does not close it.
+  A click on it leaves the keyboard with the panel, and `q` returns to the pane you focused last.
+  With no panel open, a click on it gives it the keyboard, which it does not use.
+  The pane keeps the last diff while the panel is closed.
+  A pane that Herdr restores shows "Pick a row in the git loom panel." until the panel hands it a diff.
 
 ### Placement
 
@@ -369,26 +387,33 @@ See [ADR-002](docs/decisions.md#adr-002-v1-key-scope).
 
 - `mod.json`: `place: "none"`, `focusable: true`, `icon` (see Placement), palette entries for its commands.
   `icon.svg` is the icon, and `jsconfig.json` is for the editor.
-- `main.js`: one view with roles chosen by `props()`: the panel, `settings`, `help`, `diff` (the float).
-- Settings in `shared("loom-panel.settings")`: `{ diff: "bottom" | "float", split, float: { w, h }, hidden, auto }`.
+- `main.js`: one view with roles chosen by `props()`: the panel, `settings`, `help`, `diff` (the float), `pane` (the "Split" pane).
+- Settings in `shared("loom-panel.settings")`: `{ diff: "bottom" | "float" | "split", split, float: { w, h }, paneW, hidden, auto }`.
   The float's place is kept by its window `key` with `keep`.
   A key in the settings as `float.key`, which an older version saved, is still used.
 - The float is sized by its content once its size is in pixels: the view sets its own width and height.
   The first open uses shares of the window (60% × 70%); the first size report saves pixels and opens it again in its place.
-- Herdr keeps a window's top left when its key opens it again, and ignores `at` then.
-  So a left or top drag closes the window and opens it under a new key (`loom-panel.diff.<time>`) at the new place.
-  The new key goes in the settings once the new window is open, so the place and the reopen on restart follow it.
-  Herdr then holds a remembered spot for each key used before; that small cost is accepted.
+- Herdr keeps a window's top left, and has no call to move a window, so only the right and bottom edges resize it.
+- The "Split" pane is `pane.split {direction: "right", mod, props: { diffPane: true }}`.
+  Every pane of this mod in `panes()` is a "Split" pane: the panel is a layout block, not a pane.
+  The pane saves its width (`paneW`) at each size report, except while it is zoomed.
+  A pane the panel just opened first resizes to `paneW` with `pane.resize`.
+  That moves the pane's nearest border, so a resize that goes the wrong way is sent again the other way.
+  After two tries it stops, and the width a resize leaves is not saved.
+  A size report that comes before Herdr lists the pane waits for the listing, for up to 2 s.
+  After three splits whose pane never shows, the panel stops splitting until "Split" is chosen again.
+  A pane that Herdr restores with its tab keeps its size.
+  A click on the pane gives the keyboard back to the panel, through `loom-panel-focus`.
 - The other files of `mods/loom-panel/`:
   - `loom.js`: runs the checks and `git-loom --agent status -f`, checks the schema, builds the rows.
   - `diff.js`: the diff commands of the table.
-  - `diffpane.js` and `float.js`: the diff under the tree, and the float window.
+  - `diffpane.js`, `float.js` and `split.js`: the diff under the tree, the float window and the "Split" pane.
   - `folder.js`: finds the folder from `focused()` and `panes()`.
   - `agent.js`: finds a Claude Code session's folder from its session file and transcript.
   - `tree.js`: the cursor, the open state and the marks.
   - `rail.js`: which lines and dots each row's rail has.
   - `watch.js`: the folder watch, the ignore filter and the fallback timer.
-  - `rules.js`: the Esc step, the float's edges and the split limits, and the long-folder shortening.
+  - `rules.js`: the Esc step, the float and "Split" pane rules, the split limits, and the long-folder shortening.
   - `settings.js`: the settings dialog.
   - `store.js`: the settings in shared state.
   - `tui.js`: opens `git-loom tui` in a tab.
@@ -441,7 +466,9 @@ See [ADR-002](docs/decisions.md#adr-002-v1-key-scope).
 - In a repo with a paused loom operation, it shows the message and the "Open git loom" button.
 - In a repo with an integration branch, the tree matches `git-loom status -f`, row for row.
 - Moving the cursor to a working file, a commit or a commit file shows the diff in the table.
-- "Bottom" and "Float" each work, and the choice, the split and the float's place survive a restart.
+- "Bottom", "Float" and "Split" each work, and the choice, the split, the float's place and the pane's width survive a restart.
+- In Split mode, the pane opens beside the focused pane, and the keyboard stays where it was.
+- In Split mode, a new pane opens at the width the last pane had.
 - Focusing an agent pane in a worktree shows that worktree's tree.
 - An agent's edit shows in the tree without `R`.
 - `O` opens the TUI in a tab, and quitting it closes the tab.

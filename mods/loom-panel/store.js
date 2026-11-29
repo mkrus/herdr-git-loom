@@ -1,5 +1,5 @@
 // Kept settings, shared by every copy of this mod and saved across restarts.
-// { diff: "bottom" | "float", split, float: { w, h, key }, hidden, auto }
+// { diff: "bottom" | "float" | "split", split, float: { w, h, key }, paneW, hidden, auto }
 
 import { shared, setShared } from "herdr";
 import { normalize } from "./rules.js";

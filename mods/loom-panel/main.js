@@ -8,15 +8,18 @@ import { findConfig, readSession, readCwd, nextRecord, lookForConfig } from "./a
 import { load, statusContext } from "./loom.js";
 import { fetchDiff, hasContent, scrollStep, tabWidth, view } from "./diff.js";
 import { diffPane, DIFF_ROW } from "./diffpane.js";
-import { endPath, escapeStep, floatAction, messageParts, rowTitle, SPLIT_MIN, SPLIT_MAX } from "./rules.js";
+import { endPath, escapeStep, floatAction, splitAction, messageParts, rowTitle, SPLIT_MIN, SPLIT_MAX } from "./rules.js";
 import { settings, saveSettings } from "./store.js";
 import { Watcher, TICK_MS, tickDue, seeWindow, loadSeen, changed, loadFailed } from "./watch.js";
-import { MOD, live, publish, openFloat, closeFloat, initFloat, closedFloat, floatView } from "./float.js";
+import { MOD, live, publish, quiet, openFloat, closeFloat, initFloat, closedFloat, floatView } from "./float.js";
+import { splitPanes, markNew, initSplit, closedSplit, splitView, seeFocus } from "./split.js";
 import { settingsView } from "./settings.js";
 import { openTui } from "./tui.js";
 import * as tree from "./tree.js";
 import { rails } from "./rail.js";
 
+// How long Herdr may take to list a new diff pane, or to drop a closed one.
+const SPLIT_WAIT = 1500;
 // How often the focused Claude Code session's folder is read again.
 const AGENT_MS = 2000;
 const icon = (name, size = 12) => svg(`mods/workspace-chrome/${name}.svg`).size(size).flex_none();
@@ -39,7 +42,7 @@ const HELP = [
   ["Select", [["Space", "Mark the row and move down"], ["Esc", "Clear the marks"]]],
   ["Diff", [["Tab", "Switch the arrow keys between tree and diff"], ["↑ k ↓ j", "Scroll the diff, when it has the keys"], ["PgUp PgDn", "Scroll the diff a page"]]],
   ["Tree", [["R F5", "Reload the tree"], ["A", "Turn auto-reload on or off"], ["+ =", "Show one more context commit"], ["-", "Show one fewer context commit"]]],
-  ["Panel", [["O", "Open git loom in a tab, for actions"], ["?", "Show or hide this help"], ["q", "Give the keyboard back"], ["Esc", "Close the diff window, else clear the marks, else give the keyboard back"]]],
+  ["Panel", [["O", "Open git loom in a tab, for actions"], ["?", "Show or hide this help"], ["q", "Give the keyboard back"], ["Esc", "Close the float, else clear the marks, else give the keyboard back"]]],
 ];
 
 export default class LoomPanel extends View {
@@ -47,6 +50,7 @@ export default class LoomPanel extends View {
     const p = props() ?? {};
     this.overlay = p.overlay;
     if (p.diff) return initFloat(this, cx, checking());
+    if (p.diffPane) return initSplit(this, cx, checking());
     if (p.help || p.settings) {
       this.role = p.help ? "help" : "settings";
       this.handle = cx.focus_handle();
@@ -62,6 +66,9 @@ export default class LoomPanel extends View {
     this.diff = null; // what the diff pane shows: { key, lines, longest }
     this.dkey = null; // the row key the diff was asked for
     this.opening = false; // the float is being opened
+    this.splitAt = 0; // when the panel last split a pane for the diff
+    this.splitClosedAt = 0; // when the panel last closed the diff pane
+    this.splitFrom = null; // the pane the diff pane was split from
     this.tuiBusy = false; // the TUI tab is being opened
     this.dwant = null;
     this.dbusy = false;
@@ -95,6 +102,7 @@ export default class LoomPanel extends View {
     this.acx = cx; // the init cx, which the Watcher also uses
     this.watch = new Watcher({ cx, reload: () => this.reload(cx), enabled: () => settings().auto && window()?.visible !== false });
     if (checking()) return;
+    live.panel = true;
     cx.timer.every(TICK_MS, () => this.tick());
     cx.timer.every(AGENT_MS, () => this.lookAgent(this.acx, true));
     cx.spawn(async (cx) => {
@@ -148,8 +156,10 @@ export default class LoomPanel extends View {
 
   async close() {
     if (this.role === "diff") closedFloat(this);
+    else if (this.role === "pane") closedSplit();
     else if (!this.role && !checking()) {
       this.watch.stop();
+      live.panel = false;
       closeFloat();
     }
   }
@@ -158,7 +168,9 @@ export default class LoomPanel extends View {
     if (!this.handle.is_focused()) {
       const f = focused();
       const own = f?.pane && panes().find((p) => p.pane === f.pane)?.mod === MOD;
-      this.back = f && !own ? { pane: f.pane, terminal: f.terminal } : null;
+      // From the diff pane, the way back is the pane the user focused last, else the pane it split.
+      if (!own) this.back = f ? { pane: f.pane, terminal: f.terminal } : null;
+      else this.back = live.lastFocus ?? (this.splitFrom ? { pane: this.splitFrom } : null);
     }
     this.handle.focus();
   }
@@ -403,7 +415,9 @@ export default class LoomPanel extends View {
     if (this.role === "help") return this.helpView(t);
     if (this.role === "settings") return settingsView(t, this);
     if (this.role === "diff") return floatView(t, this);
+    if (this.role === "pane") return splitView(t, this);
     this.where = follow(this.last, this.agents);
+    seeFocus();
     if (!checking()) this.lookAgent(this.acx);
     this.drawnAt = Date.now();
     if (this.hidden && window()?.visible !== false && !checking()) this.tick(true);
@@ -445,7 +459,7 @@ export default class LoomPanel extends View {
     const row = vis[this.tree.at];
     this.syncDiff(row, cx);
     this.syncFloat(row, cx);
-    if (settings().diff === "float") return body;
+    if (settings().diff !== "bottom") return body;
     const split = Math.min(SPLIT_MAX, Math.max(SPLIT_MIN, this.dragging ? this.split : settings().split));
     const grow = (f) => div().flex().flex_col().flex_basis(0).flex_grow(f).min_h(0);
     return v_flex().id("loom-split").flex_1().min_h(0)
@@ -468,7 +482,7 @@ export default class LoomPanel extends View {
       .child(grow(1 - split).child(diffPane(t, this.diff, this.dscroll, checking() ? "" : "Loading...")));
   }
 
-  // Hands the diff to the float window, and opens or closes the window.
+  // Hands the diff to the float window and the "Split" pane, and opens or closes them.
   syncFloat(row, cx) {
     const title = rowTitle(row);
     if (live.diff !== this.diff || live.title !== title || live.focus !== this.diffFocus || live.scroll !== this.dscroll) {
@@ -483,6 +497,62 @@ export default class LoomPanel extends View {
         if (live.id == null) openFloat();
       });
     } else if (act === "close") cx.timer.after(0, () => closeFloat());
+    this.syncSplit(row, content, cx);
+  }
+
+  // Herdr lists a new pane, and drops a closed one, a moment later: an open or close in the last
+  // 1.5 s counts as done. After three splits that never show, the panel stops trying.
+  syncSplit(row, content, cx) {
+    const now = Date.now();
+    const listed = splitPanes();
+    if (listed.length) live.splitFails = 0;
+    const open = listed.length > 0 || now - this.splitAt < SPLIT_WAIT;
+    const act = splitAction({ diff: settings().diff, open, dismissed: live.dismissed, haveRow: Boolean(row), content });
+    if (act === "open" && live.splitFails < 3) {
+      this.splitAt = now;
+      cx.timer.after(0, () => this.openSplit(cx));
+    } else if (act === "close" && listed.length && now - this.splitClosedAt >= SPLIT_WAIT) {
+      this.splitClosedAt = now;
+      cx.timer.after(0, () => {
+        for (const p of splitPanes()) {
+          quiet();
+          try {
+            run("pane.close", { pane: p.pane });
+          } catch (err) {
+            console.log(`loom-panel: the diff pane could not close: ${err}`);
+          }
+        }
+      });
+    }
+  }
+
+  // Splits the focused pane of the active tab, and gives the keyboard back to whoever had it.
+  openSplit(cx) {
+    if (splitPanes().length) return;
+    const tab = this.where.tab?.id;
+    const inTab = panes().filter((p) => p.tab === tab && p.mod !== MOD);
+    const target = inTab.find((p) => p.focused) ?? inTab.find((p) => p.pane === this.back?.pane) ?? inTab[0];
+    if (!target) return;
+    const keys = this.handle.is_focused();
+    this.splitFrom = target.pane;
+    markNew();
+    try {
+      run("pane.split", { pane: target.pane, direction: "right", mod: MOD, props: { diffPane: true } });
+    } catch (err) {
+      console.log(`loom-panel: the diff pane could not open: ${err}`);
+      return;
+    }
+    // Once Herdr lists the pane, the keyboard goes back to whoever had it.
+    const back = (tries) => {
+      if (!splitPanes().length) {
+        if (tries > 0) cx.timer.after(100, () => back(tries - 1));
+        else if (++live.splitFails === 3) console.log("loom-panel: the diff pane did not show after three splits; choose Split again to retry");
+        return;
+      }
+      if (keys) this.handle.focus();
+      else if (panes().some((p) => p.pane === target.pane)) run("pane.focus", { pane: target.pane });
+    };
+    cx.timer.after(100, () => back(SPLIT_WAIT / 100));
   }
 
   endDrag(cx) {
