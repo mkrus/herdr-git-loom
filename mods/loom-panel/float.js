@@ -18,7 +18,8 @@ const EDGE = 6;
 // quietUntil: until then a close is the panel closing or reopening the window, so it is no dismissal.
 // diff, scroll, title, focus: what the panel shows in it. rev: counts changes, for the window to see.
 // panel: a panel copy is open. splitNewUntil, splitFails: see split.js and the panel's syncSplit.
-export const live = { id: null, dismissed: false, quietUntil: 0, diff: null, scroll: null, title: "", focus: false, rev: 0, panel: false, lastFocus: null, floatSeen: false, splitNewUntil: 0, splitFails: 0 };
+// dialog: the help or settings dialog the panel opened while it had the keyboard.
+export const live = { dialog: null, id: null, dismissed: false, quietUntil: 0, diff: null, scroll: null, title: "", focus: false, rev: 0, panel: false, lastFocus: null, floatSeen: false, splitNewUntil: 0, splitFails: 0 };
 
 export const publish = (change) => {
   Object.assign(live, change);

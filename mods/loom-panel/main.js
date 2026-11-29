@@ -121,7 +121,22 @@ export default class LoomPanel extends View {
   }
 
   openSettings() {
-    openOverlay({ mod: MOD, kind: "dialog", width: 420, props: { settings: true } });
+    this.openDialog(420, { settings: true });
+  }
+
+  // Herdr gives the keyboard to the active pane when a dialog closes.
+  // When the panel had it, the panel takes it back once the dialog's copy closes.
+  openDialog(width, p) {
+    const keys = this.handle.is_focused();
+    const id = openOverlay({ mod: MOD, kind: "dialog", width, props: p });
+    if (!keys) return;
+    live.dialog = id;
+    const wait = () => {
+      if (live.dialog === id) return void this.acx.timer.after(100, wait);
+      this.handle.focus();
+      this.acx.timer.after(100, () => this.handle.focus());
+    };
+    this.acx.timer.after(100, wait);
   }
 
   async openTui() {
@@ -155,7 +170,9 @@ export default class LoomPanel extends View {
   }
 
   async close() {
-    if (this.role === "diff") closedFloat(this);
+    if (this.role === "help" || this.role === "settings") {
+      if (live.dialog === this.overlay) live.dialog = null;
+    } else if (this.role === "diff") closedFloat(this);
     else if (this.role === "pane") closedSplit();
     else if (!this.role && !checking()) {
       this.watch.stop();
@@ -375,7 +392,7 @@ export default class LoomPanel extends View {
       this.notice = auto ? "Auto-reload is on" : "Auto-reload is off";
     }
     else if (k === "shift-o" || e.key_char === "O") this.openTui();
-    else if (k === "?" || k === "shift-/" || e.key_char === "?") openOverlay({ mod: MOD, kind: "dialog", width: 480, props: { help: true } });
+    else if (k === "?" || k === "shift-/" || e.key_char === "?") this.openDialog(480, { help: true });
     else if (k === "+" || k === "=" || k === "shift-=" || e.key_char === "+" || k === "-") this.context(k === "-" ? -1 : 1, cx);
     else if (!rows) return;
     else if (k === "tab") this.diffFocus = !this.diffFocus;

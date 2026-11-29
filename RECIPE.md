@@ -247,6 +247,8 @@ See [ADR-002](docs/decisions.md#adr-002-v1-key-scope).
   The panel passes it as `-n`.
 - **`?`** toggles the help dialog.
   The help dialog closes on `Esc`, `q` or `?`.
+- **A closed dialog** gives the keyboard back to the panel, when the panel had it as the dialog opened.
+  This holds for the help and the settings dialog.
 - **`O`** (`shift-o`, or the character "O") runs `loom-panel.openTui`.
   It opens `git-loom tui` in a new Herdr tab of the active space, in the panel's current folder, for actions.
   The tab closes when the TUI ends.
