@@ -12,11 +12,13 @@ const DIFF_CHAR = DIFF_SIZE * 0.64;
 // `d` is { key, lines, longest }, or null while it loads. `scroll` is the list's scroll handle.
 export function diffPane(t, d, scroll, idle) {
   if (!d) return div().flex_1().px(10).pt(6).text_size(12).text_color(t.dim).child(idle);
-  const color = { add: t.ansi2, del: t.ansi1, hunk: t.ansi6, head: t.muted, note: t.dim, ctx: t.foreground, meta: t.foreground };
+  const color = { add: t.ansi2, del: t.ansi1, hunk: t.ansi6, head: t.muted, note: t.dim, ctx: t.foreground, meta: t.foreground,
+    commit: t.ansi3, field: t.dim, subject: t.foreground, body: t.muted };
   // A 2px line on top of the row that starts the next file.
   const line = (l) => div().relative().w_full().h(DIFF_ROW).flex_none().flex().items_center().px(10).whitespace_nowrap().text_color(color[l.kind])
     .when(l.kind === "add", (el) => el.bg(`${t.ansi2}18`)).when(l.kind === "del", (el) => el.bg(`${t.ansi1}18`))
-    .when(l.kind === "head", (el) => el.font_semibold())
+    .when(l.band, (el) => el.bg(`${t.raised}99`))
+    .when(l.kind === "head" || l.kind === "commit" || l.kind === "subject", (el) => el.font_semibold())
     .when(l.sep, (el) => el.child(div().absolute().left(0).right(0).top(0).h(2).bg(t.border)))
     .child(l.text);
   const width = Math.max(300, d.longest * DIFF_CHAR + 24);

@@ -66,6 +66,9 @@ Each rule loses its marker when the code makes it true.
   The diff has no colors from git.
   Lines are colored by their first character, with the theme's added and removed colors.
   When the diff holds more than one file, a 2px line in `border` sits above each file after the first.
+  A commit's header sits on a band in `raised` at 60% opacity, from its `commit` line to the end of its message.
+  The `commit` line is semibold in the theme's yellow, and the `Author` and `Date` fields are `dim`.
+  The subject is semibold, and the rest of the message is `muted`.
   While the diff of a new row loads, the area shows a dim "Loading...".
 - **Diff, "Float" mode**: a window over the Herdr window, with the title bar and a close button.
   A drag of the right edge, the bottom edge or the bottom-right corner resizes it live.

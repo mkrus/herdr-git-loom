@@ -103,17 +103,39 @@ export async function fetchDiff(row, folder) {
   }
 }
 
-// One drawn line: { kind, text, sep? }. Kinds: add, del, hunk, head, note, ctx, meta.
+// One drawn line: { kind, text, sep?, band? }.
+// Kinds: add, del, hunk, head, note, ctx, meta, and commit, field, subject, body for a commit's header.
 // Git prints the header of a file after "diff " until its first "@@".
 // `sep` marks a "diff " line after the first, which starts the next file.
+// `band` marks the commit header: "commit <oid>", its fields, then the message, indented 4 spaces.
 export function toLines(text, width = 4) {
   const tab = " ".repeat(width);
   const out = [];
   let state = "meta";
   let files = 0;
+  // The part of a commit header: "fields", "msg", or null outside one.
+  let part = null;
+  let subject = false;
   for (const raw of text.split("\n")) {
     const line = raw.replace(/\t/g, tab);
     let kind;
+    if (!out.length && /^commit [0-9a-f]+/.test(raw)) {
+      part = "fields";
+      out.push({ kind: "commit", text: line, band: true });
+      continue;
+    }
+    if (part === "fields" && raw === "") part = "msg";
+    else if (part === "msg" && raw !== "" && !raw.startsWith("    ")) part = null;
+    if (part) {
+      if (part === "fields") kind = "field";
+      else if (raw === "") kind = "body";
+      else if (!subject) {
+        subject = true;
+        kind = "subject";
+      } else kind = "body";
+      out.push({ kind, text: line === "" ? " " : line, band: true });
+      continue;
+    }
     if (/^Binary files .* differ$/.test(raw)) kind = "binary";
     else if (raw.startsWith("diff ")) {
       state = "head";
