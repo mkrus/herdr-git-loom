@@ -103,12 +103,14 @@ export async function fetchDiff(row, folder) {
   }
 }
 
-// One drawn line: { kind, text }. Kinds: add, del, hunk, head, note, ctx, meta.
+// One drawn line: { kind, text, sep? }. Kinds: add, del, hunk, head, note, ctx, meta.
 // Git prints the header of a file after "diff " until its first "@@".
+// `sep` marks a "diff " line after the first, which starts the next file.
 export function toLines(text, width = 4) {
   const tab = " ".repeat(width);
   const out = [];
   let state = "meta";
+  let files = 0;
   for (const raw of text.split("\n")) {
     const line = raw.replace(/\t/g, tab);
     let kind;
@@ -129,6 +131,7 @@ export function toLines(text, width = 4) {
       else kind = "ctx";
     } else kind = "meta";
     if (kind === "binary") out.push({ kind: "head", text: BINARY });
+    else if (raw.startsWith("diff ") && files++ > 0) out.push({ kind, text: line, sep: true });
     else out.push({ kind, text: line === "" ? " " : line });
   }
   if (out.length && out[out.length - 1].text === " ") out.pop();

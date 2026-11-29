@@ -65,6 +65,7 @@ Each rule loses its marker when the code makes it true.
 - **Diff, "Bottom" mode**: under the tree, with a 4px drag handle between the two, then the title bar.
   The diff has no colors from git.
   Lines are colored by their first character, with the theme's added and removed colors.
+  When the diff holds more than one file, a 2px line in `border` sits above each file after the first.
   While the diff of a new row loads, the area shows a dim "Loading...".
 - **Diff, "Float" mode**: a window over the Herdr window, with the title bar and a close button.
   A drag of the right edge, the bottom edge or the bottom-right corner resizes it live.
