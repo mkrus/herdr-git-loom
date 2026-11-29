@@ -48,8 +48,14 @@ Each rule loses its marker when the code makes it true.
   - A group stacked on the group below keeps its lane open into that group, as the TUI's `││` does.
   - An empty group opens and closes on its one row.
   - A short line leads from the lane to each branch name, and to `[local changes]`.
-  - The lines are 1px in `border`, and the dots are 7px in `muted`.
+  - The lines are 2px, and the dots are 8px.
+    The integration line and its dots are `muted`.
+    Each branch group takes the next bright ANSI color for its lane, dots and join: `ansi12`, `ansi13`, `ansi14`, `ansi10`, `ansi11`, then again.
     The lines run on through the gaps between sections, and the rail sits at the same place on every row.
+- **Id tags**: the short id of `[local changes]`, a branch or a commit is a rounded tag, 32×18px with a 5px radius.
+  Its text is 12.5px semibold in the lane's color, on that color at 20% opacity.
+  The tags of `[local changes]` and loose commits are `muted`, as the integration line is.
+  File rows keep a plain `dim` id.
 - **No connector rows**: the TUI's `├╯` rows are not rows here.
   A lane closes on a row, so the cursor has nothing to skip.
 - **Row marks**:

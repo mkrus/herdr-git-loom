@@ -35,6 +35,10 @@ const REMOTE = {
   gone: { mark: "✗", color: "blocked", tip: "Its remote branch is gone" },
 };
 const NEVER = { mark: "○", color: "dim", tip: "Never pushed" };
+// Branch lane colors, in turn: bright blue, magenta, cyan, green, yellow.
+const LANES = ["ansi12", "ansi13", "ansi14", "ansi10", "ansi11"];
+// A branch group's color; the integration line and loose commits are `muted`.
+const laneColor = (t, group) => (group == null ? t.muted : t[LANES[group % LANES.length]] ?? t.muted);
 
 const HELP = [
   ["Move", [["↑ k", "Cursor up"], ["↓ j", "Cursor down"]]],
@@ -620,24 +624,33 @@ export default class LoomPanel extends View {
         .hover((s) => s.bg(t.hover)).on_click(() => this.openTui()).child("Open git loom")));
   }
 
-  // The rail cell of a row: 1px lines and commit dots, drawn in the row and in the gap above it.
-  railCell(t, x, gap) {
-    const X = [5, 15], MID = 11, line = t.border, dot = t.muted;
-    const v = (lane, y, h) => div().absolute().left(X[lane]).top(y).w(1).h(h).bg(line);
-    const h = (x0, x1) => div().absolute().left(x0).top(MID).w(x1 - x0).h(1).bg(line);
+  // The rail cell of a row: 2px lines and commit dots, drawn in the row and in the gap above it.
+  // The integration line is `muted`; each branch lane takes the next bright ANSI color.
+  railCell(t, x, gap, group) {
+    const X = [5, 15], MID = 11, W = 2;
+    const c0 = t.muted, c1 = laneColor(t, group);
+    const v = (lane, y, h) => div().absolute().left(X[lane]).top(y).w(W).h(h).bg(lane ? c1 : c0);
+    const h = (x0, x1, c) => div().absolute().left(x0).top(MID).w(x1 - x0).h(W).bg(c);
+    const dot = (lane) => div().absolute().left(X[lane] - 3).top(MID - 3).size(8).rounded_full().bg(lane ? c1 : c0);
     return div().relative().w(24).h(22).flex_none()
       .when(gap && x.up0, (el) => el.child(v(0, -8, 8))).when(gap && x.up1, (el) => el.child(v(1, -8, 8)))
       .when(x.up0, (el) => el.child(v(0, 0, MID))).when(x.down0, (el) => el.child(v(0, MID, 22 - MID)))
       .when(x.up1, (el) => el.child(v(1, 0, MID))).when(x.down1, (el) => el.child(v(1, MID, 22 - MID)))
-      .when(x.join, (el) => el.child(h(X[0], X[1] + 1)))
-      .when(x.out0, (el) => el.child(h(X[0], 24))).when(x.out1, (el) => el.child(h(X[1], 24)))
-      .when(x.dot0, (el) => el.child(div().absolute().left(X[0] - 3).top(MID - 3).size(7).rounded_full().bg(dot)))
-      .when(x.dot1, (el) => el.child(div().absolute().left(X[1] - 3).top(MID - 3).size(7).rounded_full().bg(dot)));
+      .when(x.join, (el) => el.child(h(X[0], X[1] + W, c1)))
+      .when(x.out0, (el) => el.child(h(X[0], 24, c0))).when(x.out1, (el) => el.child(h(X[1], 24, c1)))
+      .when(x.dot0, (el) => el.child(dot(0)))
+      .when(x.dot1, (el) => el.child(dot(1)));
   }
 
   row(t, r, files, rail) {
     const st = this.tree;
-    const id = (text) => div().w(26).flex_none().text_size(11.5).text_color(t.dim).truncate().child(text ?? "");
+    const id = (text) => div().w(32).flex_none().pl(4).text_size(11.5).text_color(t.dim).truncate().child(text ?? "");
+    // The id of local changes, a branch or a commit: a rounded tag in its lane's color.
+    const tag = (text) => {
+      const c = laneColor(t, r.group);
+      return div().w(32).h(18).flex_none().flex().items_center().justify_center().rounded(5)
+        .bg(`${c}33`).text_color(c).text_size(12.5).font_semibold().child(text ?? "");
+    };
     const hint = (text) => div().flex_none().text_size(11.5).text_color(t.dim).child(text);
     const base = h_flex().id(`row-${r.key}`).h(22).flex_none().items_center().gap(6).px(10).text_size(13)
       .when(r.gap, (el) => el.mt(8))
@@ -650,9 +663,9 @@ export default class LoomPanel extends View {
         cx.notify();
       })
       .child(div().w(10).flex_none().text_size(11.5).text_color(t.foreground).child(st.marks.has(r.key) ? "✓" : ""))
-      .child(this.railCell(t, rail ?? {}, r.gap));
+      .child(this.railCell(t, rail ?? {}, r.gap, r.group));
     if (r.type === "header") {
-      return base.child(id(r.id)).child(div().text_color(t.muted).child("local changes"))
+      return base.child(tag(r.id)).child(div().text_color(t.muted).child("local changes"))
         .when(!tree.isOpen(st, r) && files > 0, (el) => el.child(hint(`(${files} ${files === 1 ? "file" : "files"})`)));
     }
     if (r.type === "cfile") {
@@ -666,11 +679,11 @@ export default class LoomPanel extends View {
     }
     if (r.type === "branch") {
       const m = r.remote ? REMOTE[r.remote] ?? NEVER : NEVER;
-      return base.child(id(r.id)).child(div().min_w(0).truncate().font_semibold().child(r.name))
+      return base.child(tag(r.id)).child(div().min_w(0).truncate().font_semibold().child(r.name))
         .child(div().flex_none().text_size(11.5).text_color(t[m.color]).tooltip(m.tip).child(m.mark));
     }
     if (r.type === "commit") {
-      return base.child(id(r.id)).child(div().flex_1().min_w(0).truncate().child(r.subject))
+      return base.child(tag(r.id)).child(div().flex_1().min_w(0).truncate().child(r.subject))
         .when(r.files.length > 0 && !tree.isOpen(st, r), (el) => el.child(hint(`(${r.files.length} ${r.files.length === 1 ? "file" : "files"})`)));
     }
     if (r.type === "upstream") {
