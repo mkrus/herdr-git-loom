@@ -6,6 +6,8 @@ Select a working file or a commit, and its diff shows under the tree or in a flo
 The panel follows the folder of the active tab.
 An agent that works in a worktree shows that worktree.
 
+![The git loom panel and its diff in a floating window](preview.png)
+
 ## Features
 
 - **Status tree.**
@@ -78,7 +80,14 @@ Herdr sends `loom-panel.*` commands to a panel that shows, so they do nothing wh
 
 ## Install
 
-1. Clone this repo and run `./install.sh`.
+1. Clone this repo and run `./install.sh`:
+
+   ```sh
+   git clone https://github.com/mkrus/herdr-git-loom.git
+   cd herdr-git-loom
+   ./install.sh
+   ```
+
    It needs `rsync`.
    It copies `mods/loom-panel` and `mods/loom-panel-focus` into `~/.config/herdr-app/mods/`, or into `$HERDR_APP_HOME/mods/` when that is set.
    Run it again to update.
@@ -109,3 +118,7 @@ Herdr sends `loom-panel.*` commands to a panel that shows, so they do nothing wh
   The tab shows the icon only after herdr-space-patrol reads the key.
   That change belongs in the herdr-space-patrol repo.
 - `RECIPE.md` is the spec, and `docs/decisions.md` has the decisions.
+
+## License
+
+[MIT](LICENSE)

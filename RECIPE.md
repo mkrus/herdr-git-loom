@@ -5,6 +5,8 @@ It shows the state of the git repository in the active tab, as the git-loom stat
 Select a working file or a commit, and its diff shows under the tree, in a floating window, or in a pane of the active tab.
 It follows the folder of the active tab, so an agent's worktree shows when the agent works in one.
 
+![Loom Panel](preview.png)
+
 A rule with the marker **Not built** has no code yet.
 Every other rule is in the code.
 Each rule loses its marker when the code makes it true.

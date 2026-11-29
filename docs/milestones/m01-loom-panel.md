@@ -28,7 +28,7 @@ Files: `mods/loom-panel/`, `install.sh`, `keys.json`, `README.md`.
 - Any write to the repo.
 - Remote spaces: only the message.
 - Reading the `icon` key of `mod.json` in the right-sidebar tabs.
-  That is a change in `/Users/mike/Code/herdr-space-patrol` (its `panels.js` picks an icon by mod name).
+  That is a change in [herdr-space-patrol](https://github.com/mkrus/herdr-space-patrol) (its `panels.js` picks an icon by mod name).
   Follow-up for that repo; until it lands, the tab shows no icon.
 - Editing a layout.
   The owner adds the block by hand.
@@ -38,7 +38,7 @@ Files: `mods/loom-panel/`, `install.sh`, `keys.json`, `README.md`.
 ## Design by part
 
 The whole mod is one view, as in space-patrol.
-Patterns come from `/Users/mike/Code/herdr-space-patrol/mods/space-patrol/`: `main.js` for focus and `q`, the settings dialog and `shared` state, `panels.js` for the right sidebar, `launch.js` (line 72) for the `hc run` call of the git loom tab, `store.js` for kept settings.
+Patterns come from `mods/space-patrol/` in [herdr-space-patrol](https://github.com/mkrus/herdr-space-patrol): `main.js` for focus and `q`, the settings dialog and `shared` state, `panels.js` for the right sidebar, `launch.js` (line 72) for the `hc run` call of the git loom tab, `store.js` for kept settings.
 The coding step reads them again, and reads `herdr.d.ts` and `gpui-kit.d.ts` for the real API.
 
 ### Files
