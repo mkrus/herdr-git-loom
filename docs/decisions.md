@@ -157,7 +157,8 @@ The owner wants the diff under the tree, or in a floating window.
 - "Float" is a movable window that follows the cursor row live.
   It is resizable by its edges, and its size and place are kept across restarts.
   The right and bottom edges resize it live, as a window sized by its content.
-  A left or top edge reopens it at the new place under a new key, since Herdr keeps a key's top left.
+  The left and top edges do not resize it, since Herdr has no call to move a window.
+  It shows only for a row with a diff, not for "no changes" or "no commits of its own".
   `Esc` or its close button hides it, until the user picks a row.
 
 ### Consequences

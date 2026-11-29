@@ -6,7 +6,7 @@ export const SPLIT_MAX = 0.85;
 export const FLOAT_MIN = 240;
 
 const isNum = (v) => typeof v === "number" && Number.isFinite(v);
-// The float window's key: the base key, or one made for a move (see moveKey).
+// The float window's key: the base key, or one an older version made to move the window.
 export const FLOAT_KEY = "loom-panel.diff";
 const windowKey = (k) => typeof k === "string" && (k === FLOAT_KEY || k.startsWith(`${FLOAT_KEY}.`));
 // A float side is a share of the window (above 0, up to 1), or pixels (at least FLOAT_MIN).
@@ -30,19 +30,12 @@ export const escapeStep = ({ floatOpen, marks }) => (floatOpen ? "float" : marks
 
 // What the panel does about the float window: "open", "close" or "none".
 // A dismissed float stays closed until the user picks a row: a key that moves the cursor, or a click.
-// With no row (no tree) an open window closes, and it opens again when a row returns.
-export function floatAction({ diff, open, dismissed, haveRow }) {
-  if (diff !== "float" || !haveRow) return open ? "close" : "none";
+// With no row (no tree), or a row with nothing to show, an open window closes, and it opens again
+// at the next row with a diff. `content` is null while the row's diff loads: nothing changes then.
+export function floatAction({ diff, open, dismissed, haveRow, content }) {
+  if (diff !== "float" || !haveRow || content === false) return open ? "close" : "none";
+  if (content == null) return "none";
   return !open && !dismissed ? "open" : "none";
-}
-
-// Where an edge strip of `edge` px lies in a window of w by h, as its top left corner.
-// `edges` has the sides it sits on: { left, right, top, bottom }.
-export function stripOffset(edges, w, h, edge) {
-  return {
-    x: edges.right ? w - edge : edges.left ? 0 : edge,
-    y: edges.bottom ? h - edge : edges.top ? 0 : edge,
-  };
 }
 
 // A close by the panel (a reopen, a close for no tree) is quiet for a second, so it is no dismissal.
@@ -104,8 +97,3 @@ export function endPath(p) {
 // A float size given as shares of the window, which only the first open uses: Herdr then sizes the window.
 // In pixels, the window is sized by its content, so a drag can resize it live.
 export const isShare = (f) => f.w <= 1 || f.h <= 1;
-
-// A drag of a left or top edge, or a corner with one, must move the window. Herdr keeps a window's
-// top left when it is opened again under its key, and ignores `at`, so the move needs a new key.
-export const movesWindow = (edges) => Boolean(edges.left || edges.top);
-export const moveKey = (now) => `${FLOAT_KEY}.${now}`;

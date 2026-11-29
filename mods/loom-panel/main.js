@@ -6,7 +6,7 @@ import { spaces, panes, focused, terminals, run, theme, nextCommand, checking, h
 import { follow, focusedAgent } from "./folder.js";
 import { findConfig, readSession, readCwd, nextRecord, lookForConfig } from "./agent.js";
 import { load, statusContext } from "./loom.js";
-import { fetchDiff, scrollStep, tabWidth, view } from "./diff.js";
+import { fetchDiff, hasContent, scrollStep, tabWidth, view } from "./diff.js";
 import { diffPane, DIFF_ROW } from "./diffpane.js";
 import { endPath, escapeStep, floatAction, messageParts, rowTitle, SPLIT_MIN, SPLIT_MAX } from "./rules.js";
 import { settings, saveSettings } from "./store.js";
@@ -474,7 +474,8 @@ export default class LoomPanel extends View {
     if (live.diff !== this.diff || live.title !== title || live.focus !== this.diffFocus || live.scroll !== this.dscroll) {
       publish({ diff: this.diff, title, focus: this.diffFocus, scroll: this.dscroll });
     }
-    const act = floatAction({ diff: settings().diff, open: live.id != null || this.opening, dismissed: live.dismissed, haveRow: Boolean(row) });
+    const content = this.diff ? hasContent(this.diff.lines) : null;
+    const act = floatAction({ diff: settings().diff, open: live.id != null || this.opening, dismissed: live.dismissed, haveRow: Boolean(row), content });
     if (act === "open") {
       this.opening = true;
       cx.timer.after(0, () => {

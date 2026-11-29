@@ -8,7 +8,7 @@ import { v_flex, h_flex } from "gpui-base";
 import { openOverlay, closeOverlay, props, settings as appSettings } from "herdr";
 import { diffPane } from "./diffpane.js";
 import { settings, saveSettings } from "./store.js";
-import { resized, stripOffset, quietUntil, isQuiet, isShare, movesWindow, moveKey, FLOAT_KEY } from "./rules.js";
+import { resized, quietUntil, isQuiet, isShare, FLOAT_KEY } from "./rules.js";
 
 export const MOD = "loom-panel";
 const BAR = 28;
@@ -26,10 +26,10 @@ export const publish = (change) => {
 
 // Opens or replaces the window by its key, so Herdr remembers where it sits.
 // A size in pixels opens it sized by its content, which floatView sets; shares give Herdr the size.
-export function openFloat(at, key) {
+export function openFloat() {
   const f = settings().float;
-  live.id = openOverlay({ mod: MOD, kind: "window", key: key ?? f.key ?? FLOAT_KEY, keep: true,
-    ...(isShare(f) ? { width: f.w, height: f.h } : {}), ...(at ? { at } : {}), props: { diff: true } });
+  live.id = openOverlay({ mod: MOD, kind: "window", key: f.key ?? FLOAT_KEY, keep: true,
+    ...(isShare(f) ? { width: f.w, height: f.h } : {}), props: { diff: true } });
   return live.id;
 }
 
@@ -52,12 +52,12 @@ export function initFloat(view, cx, checking) {
   view.role = "diff";
   view.overlay = props().overlay;
   view.size = null;
-  view.drag = null; // { edges, x, y, w, h, dx, dy, ox, oy } while an edge is dragged
+  view.drag = null; // { edges, x, y, w, h, dx, dy } while an edge is dragged
   view.seen = -1;
   if (checking) return;
   live.id = view.overlay;
   live.dismissed = false;
-  // quietUntil stays: after a move, the old window's close may come after this copy starts.
+  // quietUntil stays: after a reopen, the old window's close may come after this copy starts.
   // Module state has no event, so the window looks for a change.
   cx.timer.every(100, (cx) => {
     if (live.rev === view.seen) return;
@@ -94,61 +94,33 @@ export function floatView(t, view) {
     el = cursor(el);
     return el.on_mouse_down("left", (e, cx) => {
       cx.stop_propagation();
-      const lp = e.local_position ?? { x: 0, y: 0 };
-      // The window's top left, from where this strip lies in it.
-      const off = stripOffset(edges, size.width, size.height, EDGE * zoom);
       // A content-sized window starts from the size the panel gave it; a size report can lag behind.
       const f0 = settings().float;
       const base = isShare(f0) ? { w: size.width / zoom, h: size.height / zoom } : { w: f0.w, h: f0.h };
-      view.drag = { edges, x: e.position.x, y: e.position.y, ...base, dx: 0, dy: 0, ox: e.position.x - lp.x - off.x, oy: e.position.y - lp.y - off.y };
+      view.drag = { edges, x: e.position.x, y: e.position.y, ...base, dx: 0, dy: 0 };
       cx.notify();
     });
   };
+  // Only the right and bottom edges resize: Herdr has no call to move a window, and keeps its top left.
   const handles = [
-    strip("l", { left: 1 }, (e) => e.cursor_ew_resize(), (e) => e.left(0).top(EDGE).bottom(EDGE).w(EDGE)),
     strip("r", { right: 1 }, (e) => e.cursor_ew_resize(), (e) => e.right(0).top(EDGE).bottom(EDGE).w(EDGE)),
-    strip("t", { top: 1 }, (e) => e.cursor_ns_resize(), (e) => e.top(0).left(EDGE).right(EDGE).h(EDGE)),
     strip("b", { bottom: 1 }, (e) => e.cursor_ns_resize(), (e) => e.bottom(0).left(EDGE).right(EDGE).h(EDGE)),
-    strip("tl", { top: 1, left: 1 }, (e) => e.cursor_nwse_resize(), (e) => e.top(0).left(0).size(EDGE)),
     strip("br", { bottom: 1, right: 1 }, (e) => e.cursor_nwse_resize(), (e) => e.bottom(0).right(0).size(EDGE)),
-    strip("tr", { top: 1, right: 1 }, (e) => e.cursor_nesw_resize(), (e) => e.top(0).right(0).size(EDGE)),
-    strip("bl", { bottom: 1, left: 1 }, (e) => e.cursor_nesw_resize(), (e) => e.bottom(0).left(0).size(EDGE)),
   ];
-  // A right or bottom drag has resized the window live, so it is only saved.
-  // A left or top drag reopens the window at its new place, under a new key (movesWindow).
+  // The window has resized live, so the drag's end only saves the size.
   const end = (cx) => {
     const g = view.drag;
     view.drag = null;
     if (g) {
       const s = resized({ w: g.w, h: g.h, dx: g.dx / zoom, dy: g.dy / zoom, edges: g.edges });
-      const next = { w: Math.round(s.w), h: Math.round(s.h) };
       const key = settings().float.key;
-      if (!movesWindow(g.edges)) saveSettings({ float: { ...next, ...(key ? { key } : {}) } });
-      else {
-        // The new window opens first; the new key is kept, and the old window closed, only once it is open.
-        // Each move leaves Herdr one more remembered spot, for a key no longer used: a small cost.
-        const fresh = moveKey(Date.now());
-        // `at` is in window px, so the shift of a left or top edge goes back to them.
-        const at = { x: Math.round(g.ox + (g.edges.left ? (g.w - s.w) * zoom : 0)), y: Math.round(g.oy + (g.edges.top ? (g.h - s.h) * zoom : 0)) };
-        const old = view.overlay;
-        const prev = settings().float;
-        saveSettings({ float: { ...next, key: fresh } });
-        quiet();
-        let opened = null;
-        try {
-          opened = openFloat(at, fresh);
-        } catch (err) {
-          console.log(`loom-panel: the float could not open at its new place: ${err}`);
-        }
-        if (opened) closeOverlay(old);
-        else saveSettings({ float: prev });
-      }
+      saveSettings({ float: { w: Math.round(s.w), h: Math.round(s.h), ...(key ? { key } : {}) } });
     }
     cx.notify();
   };
-  // Sized by its content: the saved size, or the size a right or bottom drag gives now.
+  // Sized by its content: the saved size, or the size a drag gives now.
   const f = settings().float;
-  const fixed = shown && !movesWindow(d.edges) ? shown : isShare(f) ? null : f;
+  const fixed = shown ?? (isShare(f) ? null : f);
   return v_flex().id("loom-float").when(Boolean(fixed), (el) => el.w(Math.round(fixed.w)).h(Math.round(fixed.h))).when(!fixed, (el) => el.size_full())
     .relative().bg(t.chrome).text_color(t.foreground)
     .on_size_change((s, cx) => {
@@ -174,8 +146,6 @@ export function floatView(t, view) {
       .on_window_mouse_up("left", (_e, cx) => end(cx)))
     .child(h_flex().h(BAR + EDGE).flex_none().pl(12).pr(EDGE).pt(EDGE).items_center().gap(8).text_size(12).text_color(t.dim)
       .child(div().flex_1().min_w(0).truncate().child(live.title))
-      // A left or top drag waits for the release, so its new size shows here; a live drag shows it in the window.
-      .when(Boolean(shown) && movesWindow(d.edges), (el) => el.child(div().flex_none().child(`${Math.round(shown.w)} x ${Math.round(shown.h)}`)))
       .child(div().id("float-close").size(22).flex_none().flex().items_center().justify_center().rounded(6).cursor_pointer()
         .hover((s) => s.bg(t.hover).text_color(t.foreground))
         .on_mouse_down("left", (_e, cx) => cx.stop_propagation())

@@ -135,6 +135,10 @@ export function toLines(text, width = 4) {
   return out;
 }
 
+// Whether drawn lines show something: not only "no changes" or "no commits of its own".
+export const hasContent = (lines) =>
+  lines.some((l) => !(l.text === NO_CHANGES && l.kind === "note") && !(l.text === NO_COMMITS && l.kind === "meta"));
+
 // The lines of a fetched result, with the notice lines the spec asks for.
 export function view(res, width) {
   if (res.error) return [{ kind: "note", text: res.error }];

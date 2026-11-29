@@ -59,11 +59,9 @@ Each rule loses its marker when the code makes it true.
   Lines are colored by their first character, with the theme's added and removed colors.
   While the diff of a new row loads, the area shows a dim "Loading...".
 - **Diff, "Float" mode**: a window over the Herdr window, with a title bar and a close button.
-  It is resizable by its edges.
   A drag of the right edge, the bottom edge or the bottom-right corner resizes it live.
-  A drag of an edge or corner with a left or top side shows the new size in the title bar while it lasts.
-  On the release of such a drag, the window opens again at its new place and size.
-  A right or bottom drag keeps the window as it is.
+  The left and top edges do not resize it: Herdr has no call to move a window.
+  A drag of the title bar moves it.
   It first opens centered over the whole Herdr window, 60% wide and 70% high.
   The tree takes the whole panel.
 - **Settings dialog**: "Diff view", with "Bottom" and "Float", a switch "Auto-reload", on by default,
@@ -254,7 +252,7 @@ See [ADR-002](docs/decisions.md#adr-002-v1-key-scope).
 - **No resize keys.**
   `Ctrl-←` and `Ctrl-→` (the TUI's pane width) have no meaning here.
   The drag handle sets the "Bottom" split.
-  The float is resized by its edges.
+  The float is resized by its right and bottom edges.
 - **Action keys, for a later milestone**: `c` `C` `f` `F` `m` `s` `S` `b` `d` `a` `r` `M` `U` `u` `p` `P`, with the action log (`L`) and the trace (`T`) they need.
   Until then, `O` is the way to act.
   **Not built**
@@ -311,6 +309,10 @@ See [ADR-002](docs/decisions.md#adr-002-v1-key-scope).
 - **Float**: a movable window.
   Its size and place are kept across restarts.
   It follows the cursor row live.
+  It shows only for a row with something to see.
+  A row whose diff is only "no changes" or "no commits of its own" closes it,
+  and the next row with a diff opens it again.
+  While a row's diff loads, the float stays as it is.
   `Esc` or its close button hides it.
   It opens again when you pick a row: a key that moves the cursor, or a click on a row.
   A space or folder change, a tree reload, or a tree that goes and comes back keeps it hidden.
@@ -369,7 +371,8 @@ See [ADR-002](docs/decisions.md#adr-002-v1-key-scope).
   `icon.svg` is the icon, and `jsconfig.json` is for the editor.
 - `main.js`: one view with roles chosen by `props()`: the panel, `settings`, `help`, `diff` (the float).
 - Settings in `shared("loom-panel.settings")`: `{ diff: "bottom" | "float", split, float: { w, h }, hidden, auto }`.
-  The float's place is kept by its window `key` with `keep`, and the key is in the settings as `float.key`.
+  The float's place is kept by its window `key` with `keep`.
+  A key in the settings as `float.key`, which an older version saved, is still used.
 - The float is sized by its content once its size is in pixels: the view sets its own width and height.
   The first open uses shares of the window (60% × 70%); the first size report saves pixels and opens it again in its place.
 - Herdr keeps a window's top left when its key opens it again, and ignores `at` then.
@@ -423,6 +426,7 @@ See [ADR-002](docs/decisions.md#adr-002-v1-key-scope).
 - With "Auto-reload" off, an edit shows only after `R`, also after a restart.
 - In Float mode, a float closed with `Esc` stays hidden after a change of space and back.
 - It shows again after `j` in the tree, or after a click on a row.
+- In Float mode, a row with no changes shows no float, and closes an open one.
 - A second `install.sh` changes no byte of the layout or `keys.json`.
 - With another sidebar tab in front, `cmd-alt-l` shows the panel and gives it the keyboard.
 - An idle repo does not reload in a loop: the panel's own reads cause no watch events that reload it.
