@@ -105,6 +105,7 @@ export function floatView(t, view) {
     });
   };
   // Only the right and bottom edges resize: Herdr has no call to move a window, and keeps its top left.
+  // The strips have no background and lie over the content, which runs to the edge.
   const handles = [
     strip("r", { right: 1 }, (e) => e.cursor_ew_resize(), (e) => e.right(0).top(EDGE).bottom(EDGE).w(EDGE)),
     strip("b", { bottom: 1 }, (e) => e.cursor_ns_resize(), (e) => e.bottom(0).left(EDGE).right(EDGE).h(EDGE)),
@@ -147,7 +148,7 @@ export function floatView(t, view) {
         cx.notify();
       })
       .on_window_mouse_up("left", (_e, cx) => end(cx)))
-    .child(titleBar(t, live.title, { el: (b) => b.h(BAR + EDGE).pt(EDGE).pr(EDGE), extra: div().id("float-close").size(22).flex_none().flex().items_center().justify_center().rounded(6).cursor_pointer()
+    .child(titleBar(t, live.title, { el: (b) => b.h(BAR + EDGE).pt(EDGE), extra: div().id("float-close").size(22).flex_none().flex().items_center().justify_center().rounded(6).cursor_pointer()
         .hover((s) => s.bg(t.hover).text_color(t.foreground))
         .on_mouse_down("left", (_e, cx) => cx.stop_propagation())
         .on_click((_e, cx) => {
@@ -156,6 +157,6 @@ export function floatView(t, view) {
         })
         .tooltip("Close").child("✕") }))
     .child(div().h(1).w_full().flex_none().bg(live.focus ? t.accent : t.border))
-    .child(div().flex_1().min_h(0).pr(EDGE).pb(EDGE).child(diffPane(t, live.diff, live.scroll, "")))
+    .child(div().flex_1().min_h(0).child(diffPane(t, live.diff, live.scroll, "")))
     .children(handles);
 }

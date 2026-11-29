@@ -73,6 +73,8 @@ Each rule loses its marker when the code makes it true.
 - **Diff, "Float" mode**: a window over the Herdr window, with the title bar and a close button.
   A drag of the right edge, the bottom edge or the bottom-right corner resizes it live.
   The left and top edges do not resize it: Herdr has no call to move a window.
+  The grab areas are 6px wide and transparent.
+  They lie over the content, and the diff runs to the window's right and bottom edges.
   A drag of the title bar moves it.
   It first opens centered over the whole Herdr window, 60% wide and 70% high.
   The tree takes the whole panel.
