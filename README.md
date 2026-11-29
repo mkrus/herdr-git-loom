@@ -115,8 +115,8 @@ Herdr sends `loom-panel.*` commands to a panel that shows, so they do nothing wh
 - The panel needs the `git-loom` and `git` programs on the PATH.
 - The mod ships `icon.svg` and names it with the key `icon` in `mods/loom-panel/mod.json`.
   Herdr's `mod.json` has no such field.
-  The tab shows the icon only after herdr-space-patrol reads the key.
-  That change belongs in the herdr-space-patrol repo.
+  [herdr-space-patrol](https://github.com/mkrus/herdr-space-patrol) reads the key and shows the icon on the sidebar tab.
+  Without it, the tab has no icon.
 - `RECIPE.md` is the spec, and `docs/decisions.md` has the decisions.
 
 ## License

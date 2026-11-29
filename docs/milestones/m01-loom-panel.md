@@ -28,8 +28,7 @@ Files: `mods/loom-panel/`, `install.sh`, `keys.json`, `README.md`.
 - Any write to the repo.
 - Remote spaces: only the message.
 - Reading the `icon` key of `mod.json` in the right-sidebar tabs.
-  That is a change in [herdr-space-patrol](https://github.com/mkrus/herdr-space-patrol) (its `panels.js` picks an icon by mod name).
-  Follow-up for that repo; until it lands, the tab shows no icon.
+  That change is in [herdr-space-patrol](https://github.com/mkrus/herdr-space-patrol): its `panels.js` reads the key.
 - Editing a layout.
   The owner adds the block by hand.
 - Tests.
