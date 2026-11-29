@@ -15,9 +15,13 @@ Each rule loses its marker when the code makes it true.
   The header is 31px, with the title "git loom" and a gear button.
   Tree rows are 22px, with 8px between the sections of the tree.
   Secondary info is 11.5px `dim` text.
-  The drag handle is 4px.
+  The drag handle is 4px, and the diff title bar is 28px.
 - **Panel header**: the title "git loom" and a gear button.
   The gear opens the settings dialog.
+  While no diff title bar is on screen, the three view icons are beside the gear:
+  with no tree, in "Float" before the first float since the pick or after you closed it,
+  and in "Split" with no pane in the active tab.
+  In "Float", a float closed for a row with no diff does not show them, so they do not come and go.
 - **Folder line**: the repo folder with `~` for home, and the integration branch from `integration_branch`.
   A folder longer than 32 characters, with more than three names (`~` is not a name), shows `…/` and its last two names.
   An example is `…/worktrees/ios-widgets-small`.
@@ -54,20 +58,24 @@ Each rule loses its marker when the code makes it true.
   a working file shows its `XY` status and is tinted when conflicted, dimmed when untracked, and plain when tracked;
   a marked row shows a `✓`.
   The cursor row has a subtle background.
-- **Diff, "Bottom" mode**: under the tree, with a 4px drag handle between the two.
+- **Diff title bar**, in every mode: the row's title, then three icons that pick the diff view.
+  In the "Split" pane, a click on an icon also gives the keyboard back to the panel.
+  The icons are "Bottom" (`panel-bottom`), "Split" (`panel-right`) and "Float" (`float.svg`, a window over a window).
+  The icon of the view in use has the `selected` background.
+- **Diff, "Bottom" mode**: under the tree, with a 4px drag handle between the two, then the title bar.
   The diff has no colors from git.
   Lines are colored by their first character, with the theme's added and removed colors.
   While the diff of a new row loads, the area shows a dim "Loading...".
-- **Diff, "Float" mode**: a window over the Herdr window, with a title bar and a close button.
+- **Diff, "Float" mode**: a window over the Herdr window, with the title bar and a close button.
   A drag of the right edge, the bottom edge or the bottom-right corner resizes it live.
   The left and top edges do not resize it: Herdr has no call to move a window.
   A drag of the title bar moves it.
   It first opens centered over the whole Herdr window, 60% wide and 70% high.
   The tree takes the whole panel.
 - **Diff, "Split" mode**: a pane on the right of the focused pane in the active tab, with Herdr's pane header.
-  Under the header, a line shows the row's title, as the float's title bar does.
+  Under the header is the title bar.
   The tree takes the whole panel.
-- **Settings dialog**: "Diff view", with "Bottom", "Float" and "Split", a switch "Auto-reload", on by default,
+- **Settings dialog**: a switch "Auto-reload", on by default,
   and a switch "Show hidden branches", off by default.
   Changes apply at once.
   The dialog closes on `Esc`, `q` or `Enter`, and has a "Done" button.
@@ -305,7 +313,8 @@ See [ADR-002](docs/decisions.md#adr-002-v1-key-scope).
 
 - **One global setting**, "Diff view": "Bottom", "Float" or "Split".
   It is kept across restarts, as is "Show hidden branches".
-  It is chosen in the settings dialog, opened from the gear or from the palette command `loom-panel.settings`.
+  It is chosen by the icons in the diff's title bar, or in the panel header when no title bar is on screen.
+  A choice shows the diff again, even after you closed it, and lets a split that failed try again.
   See [ADR-005](docs/decisions.md#adr-005-one-diff-view-setting).
 - **Bottom**: the diff is under the tree.
   A drag handle between them sets the split, and the size is kept.
@@ -328,7 +337,7 @@ See [ADR-002](docs/decisions.md#adr-002-v1-key-scope).
   Its width is kept: a new pane opens at the last width the pane had.
   The keyboard stays where it was when the pane opens.
   Closing the pane hides it until you pick a row; it then opens in the active tab.
-  Another "Diff view" closes it.
+  Another diff view closes it.
   `Esc` does not close it.
   A click on it leaves the keyboard with the panel, and `q` returns to the pane you focused last.
   With no panel open, a click on it gives it the keyboard, which it does not use.
@@ -415,6 +424,7 @@ See [ADR-002](docs/decisions.md#adr-002-v1-key-scope).
   - `watch.js`: the folder watch, the ignore filter and the fallback timer.
   - `rules.js`: the Esc step, the float and "Split" pane rules, the split limits, and the long-folder shortening.
   - `settings.js`: the settings dialog.
+  - `modes.js`: the diff view icons and the diff title bar.
   - `store.js`: the settings in shared state.
   - `tui.js`: opens `git-loom tui` in a tab.
 - `mods/loom-panel-focus/`: a launcher that draws nothing and closes itself, a 2 px window without a frame.

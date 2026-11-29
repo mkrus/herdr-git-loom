@@ -12,7 +12,7 @@
     {
       "title": "Open the git loom settings",
       "command": "loom-panel.settings",
-      "words": "diff view float bottom split pane hidden branches"
+      "words": "auto reload hidden branches"
     },
     {
       "title": "Open git loom TUI",

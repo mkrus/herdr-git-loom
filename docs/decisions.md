@@ -152,7 +152,8 @@ The owner wants the diff under the tree, in a floating window, or in a pane of t
 
 - One global setting, "Diff view", with "Bottom", "Float" and "Split".
   It is not per space and not per tab.
-- It is chosen in a settings dialog, from a gear in the panel header and a palette command.
+- It is chosen by three icons in the diff's title bar, in every mode.
+  The panel header has them too while no title bar is on screen, so the view can change from there.
 - "Bottom" has a drag handle, and its size is kept.
 - "Float" is a movable window that follows the cursor row live.
   It is resizable by its edges, and its size and place are kept across restarts.

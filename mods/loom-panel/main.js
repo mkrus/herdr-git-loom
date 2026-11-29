@@ -1,6 +1,6 @@
 // The git loom panel: the git-loom status tree of the repo in the active tab.
 
-import { View, div, svg } from "gpui-kit";
+import { View, div } from "gpui-kit";
 import { v_flex, h_flex, ScrollHandle, VirtualListScrollHandle } from "gpui-base";
 import { spaces, panes, focused, terminals, run, theme, nextCommand, checking, home, props, window, openOverlay, closeOverlay, settings as appSettings } from "herdr";
 import { follow, focusedAgent } from "./folder.js";
@@ -14,6 +14,7 @@ import { Watcher, TICK_MS, tickDue, seeWindow, loadSeen, changed, loadFailed } f
 import { MOD, live, publish, quiet, openFloat, closeFloat, initFloat, closedFloat, floatView } from "./float.js";
 import { splitPanes, markNew, initSplit, closedSplit, splitView, seeFocus } from "./split.js";
 import { settingsView } from "./settings.js";
+import { titleBar, modeIcons, icon } from "./modes.js";
 import { openTui } from "./tui.js";
 import * as tree from "./tree.js";
 import { rails } from "./rail.js";
@@ -22,7 +23,6 @@ import { rails } from "./rail.js";
 const SPLIT_WAIT = 1500;
 // How often the focused Claude Code session's folder is read again.
 const AGENT_MS = 2000;
-const icon = (name, size = 12) => svg(`mods/workspace-chrome/${name}.svg`).size(size).flex_none();
 const shortPath = (p) => {
   const h = home();
   return p && h !== "/" && (p === h || p.startsWith(`${h}/`)) ? `~${p.slice(h.length)}` : p ?? "";
@@ -438,6 +438,7 @@ export default class LoomPanel extends View {
       .child(h_flex().h(31).pl(16).pr(10).flex_none().items_center().justify_between().text_size(11.5).text_color(t.dim)
         .child("git loom")
         .child(h_flex().items_center().gap(4)
+          .when(!this.diffShown(res), (el) => el.child(modeIcons(t)))
           .child(div().id("loom-gear").size(26).flex_none().flex().items_center().justify_center().rounded(6).cursor_pointer()
             .hover((s) => s.bg(t.hover).text_color(t.foreground)).tooltip("Settings").on_click(() => this.openSettings())
             .child(icon("settings", 14)))))
@@ -479,7 +480,19 @@ export default class LoomPanel extends View {
           cx.stop_propagation();
           cx.notify();
         }))
-      .child(grow(1 - split).child(diffPane(t, this.diff, this.dscroll, checking() ? "" : "Loading...")));
+      .child(grow(1 - split)
+        .child(titleBar(t, rowTitle(row)))
+        .child(div().flex().flex_col().flex_1().min_h(0).child(diffPane(t, this.diff, this.dscroll, checking() ? "" : "Loading..."))));
+  }
+
+  // Whether a diff title bar is, or soon will be, on screen. If not, the panel header has the view icons.
+  // Split: a pane in the active tab. Bottom: a tree. Float: a tree, a float shown since the last pick,
+  // and not closed by the user; the float closes on rows with no diff, and the icons do not come and go with it.
+  diffShown(res) {
+    const d = settings().diff;
+    if (d === "split") return splitPanes().some((p) => p.tab === this.where.tab?.id);
+    if (res?.kind !== "tree") return false;
+    return d === "bottom" || (live.floatSeen && !live.dismissed);
   }
 
   // Hands the diff to the float window and the "Split" pane, and opens or closes them.
@@ -546,7 +559,7 @@ export default class LoomPanel extends View {
     const back = (tries) => {
       if (!splitPanes().length) {
         if (tries > 0) cx.timer.after(100, () => back(tries - 1));
-        else if (++live.splitFails === 3) console.log("loom-panel: the diff pane did not show after three splits; choose Split again to retry");
+        else if (++live.splitFails === 3) console.log("loom-panel: the diff pane did not show after three splits; pick the Split icon again to retry");
         return;
       }
       if (keys) this.handle.focus();

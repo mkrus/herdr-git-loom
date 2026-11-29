@@ -2,10 +2,11 @@
 // It shows what the panel hands over in `live`, as the float does. Herdr keeps it with its tab.
 
 import { div } from "gpui-kit";
-import { v_flex, h_flex } from "gpui-base";
+import { v_flex } from "gpui-base";
 import { panes, run, focused } from "herdr";
 import { diffPane } from "./diffpane.js";
 import { settings, saveSettings } from "./store.js";
+import { titleBar } from "./modes.js";
 import { MOD, live } from "./float.js";
 import { isQuiet, paneResize } from "./rules.js";
 
@@ -13,7 +14,6 @@ import { isQuiet, paneResize } from "./rules.js";
 const NEW_MS = 3000;
 // How long a resize toward the remembered width waits for its size report.
 const RESIZE_MS = 2000;
-const BAR = 28;
 
 // The "Split" panes: every pane of this mod (the sidebar panel is a layout block, not a pane).
 export const splitPanes = () => panes().filter((p) => p.mod === MOD);
@@ -107,18 +107,19 @@ function resizing(view, before) {
 
 // A click on the pane gives Herdr's keyboard to it, so the launcher hands it back to the panel.
 // With no panel open, the launcher would only show a toast, so the click does nothing then.
+const handBack = () => {
+  if (live.panel) run("mod.open", { name: "loom-panel-focus" });
+};
+
 export function splitView(t, view) {
   seeFocus();
   return v_flex().id("loom-split-pane").size_full().bg(t.background).text_color(t.foreground)
-    .on_click(() => {
-      if (live.panel) run("mod.open", { name: "loom-panel-focus" });
-    })
+    .on_click(handBack)
     .on_size_change((s, cx) => {
       sized(view, s);
       cx.notify();
     })
-    .child(h_flex().h(BAR).flex_none().px(12).items_center().text_size(12).text_color(t.dim)
-      .child(div().flex_1().min_w(0).truncate().child(live.title)))
+    .child(titleBar(t, live.title, { after: handBack }))
     .child(div().h(1).w_full().flex_none().bg(live.focus ? t.accent : t.border))
     .child(div().flex_1().min_h(0).child(diffPane(t, live.diff, live.scroll, "Pick a row in the git loom panel.")));
 }

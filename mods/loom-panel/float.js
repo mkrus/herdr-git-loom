@@ -4,21 +4,21 @@
 // A reinstall loads new module code, which splits the old copies from the new ones until both reload.
 
 import { div } from "gpui-kit";
-import { v_flex, h_flex } from "gpui-base";
+import { v_flex } from "gpui-base";
 import { openOverlay, closeOverlay, props, settings as appSettings } from "herdr";
 import { diffPane } from "./diffpane.js";
 import { settings, saveSettings } from "./store.js";
+import { titleBar, BAR } from "./modes.js";
 import { resized, quietUntil, isQuiet, isShare, FLOAT_KEY } from "./rules.js";
 
 export const MOD = "loom-panel";
-const BAR = 28;
 const EDGE = 6;
 
 // id: the open window. dismissed: closed until the user picks a row.
 // quietUntil: until then a close is the panel closing or reopening the window, so it is no dismissal.
 // diff, scroll, title, focus: what the panel shows in it. rev: counts changes, for the window to see.
 // panel: a panel copy is open. splitNewUntil, splitFails: see split.js and the panel's syncSplit.
-export const live = { id: null, dismissed: false, quietUntil: 0, diff: null, scroll: null, title: "", focus: false, rev: 0, panel: false, lastFocus: null, splitNewUntil: 0, splitFails: 0 };
+export const live = { id: null, dismissed: false, quietUntil: 0, diff: null, scroll: null, title: "", focus: false, rev: 0, panel: false, lastFocus: null, floatSeen: false, splitNewUntil: 0, splitFails: 0 };
 
 export const publish = (change) => {
   Object.assign(live, change);
@@ -58,6 +58,7 @@ export function initFloat(view, cx, checking) {
   if (checking) return;
   live.id = view.overlay;
   live.dismissed = false;
+  live.floatSeen = true;
   // quietUntil stays: after a reopen, the old window's close may come after this copy starts.
   // Module state has no event, so the window looks for a change.
   cx.timer.every(100, (cx) => {
@@ -145,16 +146,14 @@ export function floatView(t, view) {
         cx.notify();
       })
       .on_window_mouse_up("left", (_e, cx) => end(cx)))
-    .child(h_flex().h(BAR + EDGE).flex_none().pl(12).pr(EDGE).pt(EDGE).items_center().gap(8).text_size(12).text_color(t.dim)
-      .child(div().flex_1().min_w(0).truncate().child(live.title))
-      .child(div().id("float-close").size(22).flex_none().flex().items_center().justify_center().rounded(6).cursor_pointer()
+    .child(titleBar(t, live.title, { el: (b) => b.h(BAR + EDGE).pt(EDGE).pr(EDGE), extra: div().id("float-close").size(22).flex_none().flex().items_center().justify_center().rounded(6).cursor_pointer()
         .hover((s) => s.bg(t.hover).text_color(t.foreground))
         .on_mouse_down("left", (_e, cx) => cx.stop_propagation())
         .on_click((_e, cx) => {
           cx.stop_propagation();
           closeOverlay(view.overlay);
         })
-        .tooltip("Close").child("✕")))
+        .tooltip("Close").child("✕") }))
     .child(div().h(1).w_full().flex_none().bg(live.focus ? t.accent : t.border))
     .child(div().flex_1().min_h(0).pr(EDGE).pb(EDGE).child(diffPane(t, live.diff, live.scroll, "")))
     .children(handles);

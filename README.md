@@ -16,7 +16,7 @@ An agent that works in a worktree shows that worktree.
   A commit opens to show its changed files.
 - **Diff.**
   The diff of the cursor row shows under the tree, in a floating window, or in a pane of the active tab.
-  The "Diff view" setting picks one.
+  Icons in the diff's title bar pick one, and the last choice is kept.
   Long lines stay whole, and the diff scrolls sideways.
   A diff above 512 KB is cut, with a line that says so.
 - **Auto-reload.**
@@ -31,7 +31,7 @@ An agent that works in a worktree shows that worktree.
   A paused git-loom operation has a button that opens git loom.
   Remote spaces are not supported.
 - **Settings.**
-  The gear in the header opens a dialog with "Diff view" ("Bottom", "Float" or "Split") and "Show hidden branches".
+  The gear in the header opens a dialog with "Auto-reload" and "Show hidden branches".
   Both are kept across restarts.
 
 The panel only reads the repo.
