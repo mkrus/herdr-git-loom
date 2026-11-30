@@ -90,6 +90,7 @@ export default class LoomPanel extends View {
     this.agentBusy = false;
     this.pins = new Map(); // tab id -> the worktree picked in the folder line's menu
     this.wt = { folder: null, list: [] }; // the space folder's worktrees, when it has more than one
+    this.wtFolder = null; // the active space's folder
     this.wtWant = null;
     this.wtBusy = false;
     this.wtOpen = false; // the folder line's menu is open
@@ -259,7 +260,7 @@ export default class LoomPanel extends View {
       } finally {
         this.busy = false;
       }
-      this.loadWorktrees(this.wt.folder);
+      this.loadWorktrees(this.wtFolder);
     });
   }
 
@@ -289,6 +290,7 @@ export default class LoomPanel extends View {
   locate() {
     const at = follow(this.last, this.agents);
     const sf = at.space && !at.remote ? at.space.folder || home() : null;
+    this.wtFolder = sf;
     if (sf !== this.wt.folder && sf !== this.wtWant) this.loadWorktrees(sf);
     const tab = at.tab?.id;
     if (!tab || !this.pins.has(tab)) return at;
@@ -310,7 +312,7 @@ export default class LoomPanel extends View {
     this.wtKeys = this.handle.is_focused();
     if (!this.wtKeys) this.takeFocus();
     this.wtOpen = true;
-    this.loadWorktrees(this.wt.folder);
+    this.loadWorktrees(this.wtFolder);
     this.wtHandle.focus();
     cx.notify();
   }
@@ -547,7 +549,8 @@ export default class LoomPanel extends View {
     const parts = (el) => el
       .child(div().min_w(0).truncate().child(remote ? "" : endPath(tip)))
       .when(Boolean(branch), (el) => el.child(div().flex_none().child(branch)));
-    const list = remote ? [] : this.wt.list;
+    // A list of another space's folder is not shown while the new one loads.
+    const list = remote || this.wt.folder !== this.wtFolder ? [] : this.wt.list;
     if (!list.length) return line.pl(16).child(parts(h_flex().min_w(0).gap(8).when(!remote, (el) => el.tooltip(tip))));
     const pin = this.where.tab ? this.pins.get(this.where.tab.id) ?? null : null;
     const trigger = parts(h_flex().id("loom-where").w_full().min_w(0).gap(8).items_center().px(4).rounded(5).cursor_pointer()
