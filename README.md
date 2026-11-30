@@ -5,6 +5,7 @@ It shows the state of the git repository in the active tab, as the [git-loom](ht
 Select a working file or a commit, and its diff shows under the tree or in a floating window.
 The panel follows the folder of the active tab.
 An agent that works in a worktree shows that worktree.
+When the space folder has more worktrees, the folder line is a menu to pick the one shown.
 
 ![The git loom panel and its diff in a floating window](preview.png)
 

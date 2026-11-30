@@ -130,13 +130,15 @@ The panel needs one folder.
 - A Claude Code pane gives its session's folder, from the session's transcript.
   Claude Code keeps its process in its start folder and moves into a worktree only inside itself,
   so Herdr's live folder for the pane does not follow it.
+- When the space folder's repo has more than one worktree, the folder line is a menu.
+  A worktree picked there is the folder for the tab, until "Follow the focused pane" is picked.
 - Remote spaces are not supported.
 - The panel's `O` key and `loom-panel.openTui` use this folder.
 
 ### Consequences
 
 - The tree changes when focus moves between panes in different folders.
-- The space's own folder, which is where the space was made, is never used.
+- The space's own folder, which is where the space was made, only gives the worktree list.
 - The panel reads Claude Code's files, whose layout Claude Code does not publish.
   If they change, the panel shows the session's start folder, or the pane's live folder, without a warning.
 

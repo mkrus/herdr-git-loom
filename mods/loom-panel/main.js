@@ -1,7 +1,7 @@
 // The git loom panel: the git-loom status tree of the repo in the active tab.
 
 import { View, div } from "gpui-kit";
-import { v_flex, h_flex, ScrollHandle, VirtualListScrollHandle } from "gpui-base";
+import { v_flex, h_flex, ScrollHandle, VirtualListScrollHandle, Popup } from "gpui-base";
 import { spaces, panes, focused, terminals, run, theme, nextCommand, checking, home, props, window, openOverlay, closeOverlay, settings as appSettings } from "herdr";
 import { follow, focusedAgent } from "./folder.js";
 import { findConfig, readSession, readCwd, nextRecord, lookForConfig } from "./agent.js";
@@ -18,6 +18,7 @@ import { titleBar, modeIcons, icon } from "./modes.js";
 import { openTui } from "./tui.js";
 import * as tree from "./tree.js";
 import { rails } from "./rail.js";
+import { worktrees, pinOf } from "./worktrees.js";
 
 // How long Herdr may take to list a new diff pane, or to drop a closed one.
 const SPLIT_WAIT = 1500;
@@ -87,6 +88,14 @@ export default class LoomPanel extends View {
     this.last = new Map(); // tab id -> the folder it showed
     this.agents = new Map(); // terminal -> its Claude Code process: { pid, dir, transcript, start, cwd, failed }
     this.agentBusy = false;
+    this.pins = new Map(); // tab id -> the worktree picked in the folder line's menu
+    this.wt = { folder: null, list: [] }; // the space folder's worktrees, when it has more than one
+    this.wtWant = null;
+    this.wtBusy = false;
+    this.wtOpen = false; // the folder line's menu is open
+    this.wtShutAt = 0; // when a press outside last shut the menu
+    this.wtHandle = cx.focus_handle(); // the menu's, for Escape
+    this.wtKeys = false; // the panel had the keyboard when the menu opened
     this.where = follow(this.last, this.agents);
     this.result = null; // the last load: { folder, ...loom.js result }
     this.notice = "";
@@ -250,7 +259,69 @@ export default class LoomPanel extends View {
       } finally {
         this.busy = false;
       }
+      this.loadWorktrees(this.wt.folder);
     });
+  }
+
+  // One worktree list at a time, and the last request wins.
+  loadWorktrees(folder) {
+    this.wtWant = folder;
+    if (this.wtBusy || checking()) return;
+    this.wtBusy = true;
+    this.acx.spawn(async (cx) => {
+      try {
+        while (this.wtWant !== null) {
+          const f = this.wtWant;
+          this.wtWant = null;
+          const list = await worktrees(f);
+          const was = this.wt;
+          this.wt = { folder: f, list };
+          if (was.folder !== f || JSON.stringify(was.list) !== JSON.stringify(list)) cx.notify();
+        }
+      } finally {
+        this.wtBusy = false;
+      }
+    });
+  }
+
+  // The followed folder, or the worktree picked for the active tab.
+  // A pick that is no longer a worktree of the space folder is dropped.
+  locate() {
+    const at = follow(this.last, this.agents);
+    const sf = at.space && !at.remote ? at.space.folder || home() : null;
+    if (sf !== this.wt.folder && sf !== this.wtWant) this.loadWorktrees(sf);
+    const tab = at.tab?.id;
+    if (!tab || !this.pins.has(tab)) return at;
+    if (this.wt.folder !== sf) return { ...at, folder: this.pins.get(tab) };
+    const pin = pinOf(this.pins, tab, this.wt.list);
+    if (!pin) this.pins.delete(tab);
+    return pin ? { ...at, folder: pin } : at;
+  }
+
+  pick(path, cx) {
+    const tab = this.where.tab?.id;
+    if (tab && path) this.pins.set(tab, path);
+    else if (tab) this.pins.delete(tab);
+    this.shutMenu(cx);
+  }
+
+  // The menu takes the keyboard for Escape, and gives it back to the panel or the pane that had it.
+  openMenu(cx) {
+    this.wtKeys = this.handle.is_focused();
+    if (!this.wtKeys) this.takeFocus();
+    this.wtOpen = true;
+    this.loadWorktrees(this.wt.folder);
+    this.wtHandle.focus();
+    cx.notify();
+  }
+
+  // A press outside gives the keyboard to what it lands on, so `back` is false for it.
+  shutMenu(cx, back = true) {
+    if (!this.wtOpen) return;
+    this.wtOpen = false;
+    if (this.wtKeys) this.handle.focus();
+    else if (back) this.goBack();
+    cx.notify();
   }
 
   // Reads the focused Claude Code session's folder: at once for a new one, else on the timer.
@@ -437,7 +508,7 @@ export default class LoomPanel extends View {
     if (this.role === "settings") return settingsView(t, this);
     if (this.role === "diff") return floatView(t, this);
     if (this.role === "pane") return splitView(t, this);
-    this.where = follow(this.last, this.agents);
+    this.where = this.locate();
     seeFocus();
     if (!checking()) this.lookAgent(this.acx);
     this.drawnAt = Date.now();
@@ -463,11 +534,54 @@ export default class LoomPanel extends View {
           .child(div().id("loom-gear").size(26).flex_none().flex().items_center().justify_center().rounded(6).cursor_pointer()
             .hover((s) => s.bg(t.hover).text_color(t.foreground)).tooltip("Settings").on_click(() => this.openSettings())
             .child(icon("settings", 14)))))
-      .child(h_flex().px(16).pb(6).gap(8).flex_none().text_size(11.5).text_color(t.dim)
-        .child(div().min_w(0).truncate().when(!remote, (el) => el.tooltip(shortPath(shown))).child(remote ? "" : endPath(shortPath(shown))))
-        .when(res?.kind === "tree" && res.graph.integration_branch, (el) => el.child(div().flex_none().child(res.graph.integration_branch))))
+      .child(this.folderLine(t, res, shown, remote))
       .child(this.main(t, res, cx))
       .child(div().id("loom-notice").h(22).px(16).flex_none().flex().items_center().text_size(11.5).text_color(t.dim).truncate().child(this.notice));
+  }
+
+  // The folder and the integration branch. With worktrees in the space folder, a menu picks the one shown.
+  folderLine(t, res, shown, remote) {
+    const tip = remote ? "" : shortPath(shown);
+    const branch = res?.kind === "tree" ? res.graph.integration_branch : null;
+    const line = h_flex().pr(16).pb(6).gap(8).flex_none().items_center().text_size(11.5).text_color(t.dim);
+    const parts = (el) => el
+      .child(div().min_w(0).truncate().child(remote ? "" : endPath(tip)))
+      .when(Boolean(branch), (el) => el.child(div().flex_none().child(branch)));
+    const list = remote ? [] : this.wt.list;
+    if (!list.length) return line.pl(16).child(parts(h_flex().min_w(0).gap(8).when(!remote, (el) => el.tooltip(tip))));
+    const pin = this.where.tab ? this.pins.get(this.where.tab.id) ?? null : null;
+    const trigger = parts(h_flex().id("loom-where").w_full().min_w(0).gap(8).items_center().px(4).rounded(5).cursor_pointer()
+      .when(this.wtOpen, (el) => el.bg(t.hover).text_color(t.foreground))
+      .hover((s) => s.bg(t.hover).text_color(t.foreground)).tooltip(pin ? `${tip} (picked)` : tip)
+      // The press that shut the menu from outside also lands here, and must not open it again.
+      .on_click((_e, cx) => {
+        if (this.wtOpen) this.shutMenu(cx);
+        else if (Date.now() - this.wtShutAt > 300) this.openMenu(cx);
+        else if (!this.wtKeys) this.goBack();
+      }))
+      .child(div().flex_1())
+      .child(div().flex_none().text_color(pin ? t.accent : t.dim).child("▾"));
+    const item = (id, path, label, sub) => h_flex().id(`loom-wt-${id}`).h(26).px(8).gap(8).items_center().rounded(5).cursor_pointer()
+      .hover((s) => s.bg(t.hover)).when(Boolean(path), (el) => el.tooltip(shortPath(path))).on_click((_e, cx) => this.pick(path, cx))
+      .child(div().w(12).flex_none().child(pin === path ? "✓" : ""))
+      .child(div().min_w(0).truncate().text_color(t.foreground).child(label))
+      .when(Boolean(sub), (el) => el.child(div().flex_none().text_color(t.dim).child(sub)));
+    const menu = v_flex().id("loom-where-list").track_focus(this.wtHandle).min_w(220).max_w(360).p(4).mt(4).rounded(8).border_1().border_color(t.border).bg(t.popover)
+      .text_size(12).text_color(t.dim)
+      .on_mouse_down_out((_e, cx) => {
+        this.wtShutAt = Date.now();
+        this.shutMenu(cx, false);
+      })
+      .on_key_down((e, cx) => {
+        if (e.keystroke !== "escape") return;
+        this.shutMenu(cx);
+        cx.stop_propagation();
+      })
+      .child(item("follow", null, "Follow the focused pane", ""))
+      .child(div().h(1).my(4).bg(t.border))
+      .children(list.map((w, i) => item(i, w.path, endPath(shortPath(w.path)), w.branch ?? "detached")));
+    return line.pl(12).child(Popup.new("loom-where-menu", trigger).anchor("top_left").flex_1().min_w(0)
+      .when(this.wtOpen, (el) => el.content(menu)));
   }
 
   // The tree, and under it the diff of the cursor row with a drag handle between them.

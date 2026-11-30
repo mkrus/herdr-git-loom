@@ -29,6 +29,10 @@ Each rule loses its marker when the code makes it true.
   An example is `…/worktrees/ios-widgets-small`.
   Any other long folder is cut at its end.
   The full folder is in its tooltip.
+  When the space folder's repo has more than one worktree, the whole line opens a menu, with a `▾` at its right end.
+  The menu has "Follow the focused pane", then each worktree with its branch, or "detached".
+  A picked worktree is shown in the active tab until you pick "Follow the focused pane".
+  Then the `▾` takes the accent color.
 - **Notice line**: one line of dim text at the foot of the panel, for a short refusal such as a refused `Space`, and for the state after `A`.
   It clears on the next key.
   A reload sets no notice.
@@ -187,7 +191,10 @@ Each rule loses its marker when the code makes it true.
   A value below 1 or unparsable is ignored.
   Long diff lines stay whole, with no wrapping.
   The diff scrolls sideways, by shift-wheel or trackpad, in every mode.
-- **Folder**: the live folder of the focused terminal or agent pane in the active tab.
+- **Folder**: the worktree picked in the folder line's menu for the active tab, else the live folder of the focused terminal or agent pane in the active tab.
+  - The menu lists `git worktree list --porcelain` in the space folder, without bare and prunable entries.
+    The list loads again for a new space, after each tree load, and when the menu opens.
+    A pick that is no longer in the list is dropped.
   - The focus on a mod pane keeps the last folder.
   - With no focused terminal, the folder last shown for that tab gives it.
     A tab that has shown none uses its first terminal.
