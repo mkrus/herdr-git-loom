@@ -15,7 +15,7 @@ import { MOD, live, publish, quiet, openFloat, closeFloat, initFloat, closedFloa
 import { splitPanes, markNew, initSplit, closedSplit, splitView, seeFocus } from "./split.js";
 import { settingsView } from "./settings.js";
 import { titleBar, modeIcons, icon } from "./modes.js";
-import { openTui } from "./tui.js";
+import { openTui, openTerminal, revealFolder } from "./tui.js";
 import * as tree from "./tree.js";
 import { rails } from "./rail.js";
 import { worktrees, pinOf } from "./worktrees.js";
@@ -154,20 +154,24 @@ export default class LoomPanel extends View {
   }
 
   async openTui() {
+    return this.openTab(openTui, "openTui");
+  }
+
+  async openTab(open, name) {
     if (this.tuiBusy) return;
     this.tuiBusy = true;
     try {
       const space = this.where.space?.id;
-      const tab = await openTui(this.where);
+      const tab = await open(this.where);
       if (tab) this.acx.spawn(async (cx) => {
         try {
           await this.showTab(cx, space, tab);
         } catch (err) {
-          console.log(`loom-panel: openTui failed: ${err}`);
+          console.log(`loom-panel: ${name} failed: ${err}`);
         }
       });
     } catch (err) {
-      console.log(`loom-panel: openTui failed: ${err}`);
+      console.log(`loom-panel: ${name} failed: ${err}`);
     } finally {
       this.tuiBusy = false;
     }
@@ -724,6 +728,8 @@ export default class LoomPanel extends View {
   }
 
   emptyState(t, res) {
+    const button = (id, label, fn) => div().id(id).px(12).py(6).rounded(6).bg(t.raised).text_size(13).text_color(t.foreground).cursor_pointer()
+      .hover((s) => s.bg(t.hover)).on_click(fn).child(label);
     // Commands in Herdr's terminal font, as the diff; words wrap, so a command stays whole.
     const code = (text) => div().max_w_full().px(8).py(3).rounded(5).bg(t.raised).text_color(t.foreground)
       .font_family(appSettings().font_family ?? "JetBrains Mono").text_size(13).child(text);
@@ -738,7 +744,10 @@ export default class LoomPanel extends View {
       .when(res.code, (el) => el.child(code(res.code)))
       .when(res.sub, (el) => el.child(div().max_w_full().text_center().text_size(13).text_color(t.dim).child(res.sub)))
       .when(res.id === "paused-loom", (el) => el.child(div().id("loom-open-tui").mt(4).px(12).py(6).rounded(6).bg(t.raised).text_size(13).text_color(t.foreground).cursor_pointer()
-        .hover((s) => s.bg(t.hover)).on_click(() => this.openTui()).child("Open git loom")));
+        .hover((s) => s.bg(t.hover)).on_click(() => this.openTui()).child("Open git loom")))
+      .when(res.id === "not-repo" || res.id === "error", (el) => el.child(h_flex().gap(8).mt(4)
+        .child(button("loom-open-terminal", "Open terminal", () => this.openTab(openTerminal, "openTerminal")))
+        .child(button("loom-reveal", "Reveal in Finder", () => revealFolder(this.where)))));
   }
 
   // The rail cell of a row: 2px lines and commit dots, drawn in the row and in the gap above it.
