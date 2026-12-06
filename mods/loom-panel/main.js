@@ -730,22 +730,32 @@ export default class LoomPanel extends View {
   emptyState(t, res) {
     const button = (id, label, fn) => div().id(id).px(12).py(6).rounded(6).bg(t.raised).text_size(13).text_color(t.foreground).cursor_pointer()
       .hover((s) => s.bg(t.hover)).on_click(fn).child(label);
-    // Commands in Herdr's terminal font, as the diff; words wrap, so a command stays whole.
-    const code = (text) => div().max_w_full().px(8).py(3).rounded(5).bg(t.raised).text_color(t.foreground)
-      .font_family(appSettings().font_family ?? "JetBrains Mono").text_size(13).child(text);
-    const line = (parts, first) => h_flex().max_w_full().flex_wrap().justify_center().items_center().gap(5)
+    // Commands in Herdr's terminal font, as the diff; long ones break between words into fixed lines.
+    const codeLines = (text) => text.split(/\s+/).filter(Boolean).reduce((ls, w) => {
+      if (ls.length && ls[ls.length - 1].length + 1 + w.length <= 30) ls[ls.length - 1] += ` ${w}`;
+      else ls.push(w);
+      return ls;
+    }, []);
+    const code = (text) => div().max_w_full().flex_none().px(8).py(3).rounded(5).bg(t.raised).text_color(t.foreground)
+      .font_family(appSettings().font_family ?? "JetBrains Mono").text_size(13)
+      .child(v_flex().children(codeLines(text).map((l) => div().whitespace_nowrap().child(l))));
+    const line = (parts, first) => {
+      const stacked = parts.some((p) => p.code && codeLines(p.code).length > 1);
+      return (stacked ? v_flex().gap(6) : h_flex().flex_wrap().gap(5))
+      .max_w_full().flex_none().justify_center().items_center()
       .text_size(first ? 15 : 14).text_color(first ? t.foreground : t.muted)
       .children(parts.flatMap((p) => (p.code ? [h_flex().max_w_full().items_center().child(code(p.code)).when(Boolean(p.after), (el) => el.child(p.after))]
-        : p.text.split(/\s+/).filter(Boolean).map((w) => div().child(w)))));
+        : stacked ? [div().child(p.text)] : p.text.split(/\s+/).filter(Boolean).map((w) => div().child(w)))));
+    };
     // pb leaves room for the header and folder line above, so the text sits in the middle of the panel.
     return v_flex().id("loom-empty").flex_1().min_h(0).px(20).pb(30).gap(10).items_center().justify_center()
       .when(res.warn, (el) => el.child(div().text_size(22).text_color(t.working).child("⚠")))
       .children(messageParts(res.text).map((parts, i) => line(parts, i === 0)))
       .when(res.code, (el) => el.child(code(res.code)))
-      .when(res.sub, (el) => el.child(div().max_w_full().text_center().text_size(13).text_color(t.dim).child(res.sub)))
+      .when(res.sub, (el) => el.child(div().max_w_full().flex_none().text_center().text_size(13).text_color(t.dim).child(res.sub)))
       .when(res.id === "paused-loom", (el) => el.child(div().id("loom-open-tui").mt(4).px(12).py(6).rounded(6).bg(t.raised).text_size(13).text_color(t.foreground).cursor_pointer()
         .hover((s) => s.bg(t.hover)).on_click(() => this.openTui()).child("Open git loom")))
-      .when(res.id === "not-repo" || res.id === "error", (el) => el.child(h_flex().gap(8).mt(4)
+      .when(res.id === "not-repo" || res.id === "error", (el) => el.child(h_flex().flex_none().gap(8).mt(4)
         .child(button("loom-open-terminal", "Open terminal", () => this.openTab(openTerminal, "openTerminal")))
         .child(button("loom-reveal", "Reveal in Finder", () => revealFolder(this.where)))));
   }
